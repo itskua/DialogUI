@@ -1,6 +1,7 @@
 package dev.kowa.dialogui.canvas;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
+import dev.kowa.dialogui.api.ThemePalette;
 import dev.kowa.dialogui.api.dialog.*;
 import dev.kowa.dialogui.pack.*;
 import net.kyori.adventure.key.Key;
@@ -39,9 +40,12 @@ public final class PixelCanvas {
     static { for (int y = 0; y < SpriteAtlas.MAX_CANVAS_HEIGHT; y++) PLAIN_Y_STYLES[y] = Style.style().font(SpriteAtlas.spriteFontKey(y)).build(); }
 
     public record SpriteDraw(SpriteAtlas.Sprite sprite, int x, int y, int tintRgb) {}
-    public record TextDraw(String text, int x, int y, int colorRgb, boolean micro, boolean bold, boolean shadow, boolean large) {
+    public record TextDraw(String text, int x, int y, int colorRgb, boolean micro, boolean bold, boolean shadow, boolean large, String customFont) {
+        public TextDraw(String text, int x, int y, int colorRgb, boolean micro, boolean bold, boolean shadow, boolean large) {
+            this(text, x, y, colorRgb, micro, bold, shadow, large, null);
+        }
         public TextDraw(String text, int x, int y, int colorRgb, boolean micro, boolean bold, boolean shadow) {
-            this(text, x, y, colorRgb, micro, bold, shadow, false);
+            this(text, x, y, colorRgb, micro, bold, shadow, false, null);
         }
     }
     public record HitRegion(SpriteAtlas.Sprite hitSprite, String actionId, int x, int y, int w, int h, Component tooltip) {
@@ -100,6 +104,9 @@ public final class PixelCanvas {
     private Component title = Component.empty();
     private Component externalTitle = null;
     private int submitColumns = 0;
+    private boolean canCloseWithEscape = true;
+    private boolean pause = false;
+    private DialogAfterAction afterAction = DialogAfterAction.NONE;
     private boolean debugWireframe = false;
     private Component cachedCompiled;
 
@@ -279,6 +286,20 @@ public final class PixelCanvas {
         drawSprite(s, topX, topY, tintRgb & 0xFFFFFF);
     }
 
+    /** Draws text rendered with a compiled drop-in custom TTF/OTF font (falls back to standard text if absent). */
+    public void drawCustomFontText(String text, String fontId, int x, int y, int rgb, boolean bold, boolean shadow, Align align) {
+        checkY(y);
+        if (text == null || text.isEmpty()) return;
+        CustomFontCompiler.CompiledFont cf = DialogFonts.customFont(fontId);
+        if (cf == null) {
+            drawText(text, x, y, rgb, bold, shadow, align);
+            return;
+        }
+        int w = cf.measure(text, bold);
+        textDraws.add(new TextDraw(text, alignX(x, w, align), y, rgb & 0xFFFFFF, false, bold, shadow, false, cf.id()));
+        cachedCompiled = null;
+    }
+
     public void drawText(String text, int x, int y, int rgb, boolean bold, boolean shadow, Align align) {
         checkY(y); String norm = DialogFonts.normalizeText(text);
         if (!norm.isEmpty()) { textDraws.add(new TextDraw(norm, alignX(x, DialogFonts.measure(norm, bold), align), y, rgb & 0xFFFFFF, false, bold, shadow)); cachedCompiled = null; }
@@ -350,6 +371,62 @@ public final class PixelCanvas {
             drawn++;
         }
         return drawn;
+    }
+
+    /** Draws pre-parsed inline styled spans on a single line with exact per-span pixel advances. */
+    public void drawRichSpans(List<RichText.Span> spans, int x, int y,
+                              boolean micro, boolean shadow, boolean large, Align align) {
+        checkY(y);
+        List<RichText.Span> norm = RichText.normalize(spans, micro);
+        if (norm.isEmpty()) return;
+        boolean effLarge = !micro && large;
+        int totalW = RichText.measure(norm, micro, effLarge);
+        int curX = alignX(x, totalW, align);
+        for (RichText.Span s : norm) {
+            boolean effBold = !micro && s.bold();
+            textDraws.add(new TextDraw(s.text(), curX, y, s.colorRgb() & 0xFFFFFF, micro, effBold, shadow, effLarge));
+            curX += micro ? DialogFonts.measureMicro(s.text())
+                : (effLarge ? DialogFonts.measureLarge(s.text(), effBold) : DialogFonts.measure(s.text(), effBold));
+        }
+        cachedCompiled = null;
+    }
+
+    /** Parses inline markup ({@code <#RRGGBB>}, {@code <$token>}, {@code <b>}, {@code <reset>}) and draws styled runs. */
+    public void drawRichText(String text, int x, int y, int baseRgb, boolean baseBold,
+                             boolean micro, boolean shadow, boolean large, Align align, ThemePalette theme) {
+        checkY(y);
+        if (text == null || text.isEmpty()) return;
+        drawRichSpans(RichText.parse(text, baseRgb, baseBold, theme), x, y, micro, shadow, large, align);
+    }
+
+    /** Word-wraps pre-parsed inline styled spans to {@code maxWidth} pixels and draws up to {@code maxLines} lines. */
+    public int drawWrappedRichText(List<RichText.Span> spans, int x, int y, int maxWidth, int lineHeight, int maxLines,
+                                   boolean micro, boolean shadow, boolean large, Align align) {
+        if (maxWidth <= 0) throw new IllegalArgumentException("maxWidth must be > 0: " + maxWidth);
+        if (lineHeight <= 0) throw new IllegalArgumentException("lineHeight must be > 0: " + lineHeight);
+        if (spans == null || spans.isEmpty() || maxLines <= 0) return 0;
+        if (y < 0) throw new IllegalArgumentException("Y out of canvas bounds: " + y);
+        if (y >= height) return 0;
+        boolean effLarge = !micro && large;
+        List<List<RichText.Span>> lines = RichText.wrap(spans, maxWidth, micro, effLarge);
+        int drawn = 0;
+        for (int i = 0; i < lines.size() && i < maxLines; i++) {
+            long lyLong = (long) y + (long) i * (long) lineHeight;
+            if (lyLong >= height) break;
+            List<RichText.Span> line = lines.get(i);
+            if (!line.isEmpty()) drawRichSpans(line, x, (int) lyLong, micro, shadow, effLarge, align);
+            drawn++;
+        }
+        return drawn;
+    }
+
+    /** Parses inline markup and wraps styled runs across up to {@code maxLines} lines. */
+    public int drawWrappedRichText(String text, int x, int y, int maxWidth, int lineHeight, int maxLines,
+                                   int baseRgb, boolean baseBold, boolean micro, boolean shadow, boolean large,
+                                   Align align, ThemePalette theme) {
+        if (text == null || text.isEmpty()) return 0;
+        return drawWrappedRichText(RichText.parse(text, baseRgb, baseBold, theme), x, y, maxWidth, lineHeight, maxLines,
+            micro, shadow, large, align);
     }
 
     public SubCanvas subCanvas(int offsetX, int offsetY) { return new SubCanvas(this, offsetX, offsetY); }
@@ -571,6 +648,30 @@ public final class PixelCanvas {
     }
 
     public int submitColumns() { return submitColumns; }
+
+    public PixelCanvas setCanCloseWithEscape(boolean canCloseWithEscape) {
+        this.canCloseWithEscape = canCloseWithEscape;
+        cachedCompiled = null;
+        return this;
+    }
+
+    public boolean canCloseWithEscape() { return canCloseWithEscape; }
+
+    public PixelCanvas setPause(boolean pause) {
+        this.pause = pause;
+        cachedCompiled = null;
+        return this;
+    }
+
+    public boolean pause() { return pause; }
+
+    public PixelCanvas setAfterAction(DialogAfterAction afterAction) {
+        this.afterAction = afterAction == null ? DialogAfterAction.NONE : afterAction;
+        cachedCompiled = null;
+        return this;
+    }
+
+    public DialogAfterAction afterAction() { return afterAction; }
 
     public PixelCanvas setDebugWireframe(boolean enabled) {
         if (this.debugWireframe != enabled) {
@@ -1167,9 +1268,12 @@ public final class PixelCanvas {
             TextDraw td = textDraws.get(i);
             int y = td.y();
             lineIdx[i] = y / DialogFonts.LINE_HEIGHT;
-            styleKeys[i] = textStyleKey(td.micro(), td.bold(), td.shadow(), td.large(), y % DialogFonts.LINE_HEIGHT, td.colorRgb());
-            widths[i] = td.micro() ? DialogFonts.measureMicro(td.text())
-                : (td.large() ? DialogFonts.measureLarge(td.text(), td.bold()) : DialogFonts.measure(td.text(), td.bold()));
+            CustomFontCompiler.CompiledFont cf = td.customFont() == null ? null : DialogFonts.customFont(td.customFont());
+            styleKeys[i] = cf != null ? -1L
+                : textStyleKey(td.micro(), td.bold(), td.shadow(), td.large(), y % DialogFonts.LINE_HEIGHT, td.colorRgb());
+            widths[i] = cf != null ? cf.measure(td.text(), td.bold())
+                : (td.micro() ? DialogFonts.measureMicro(td.text())
+                : (td.large() ? DialogFonts.measureLarge(td.text(), td.bold()) : DialogFonts.measure(td.text(), td.bold())));
         }
         boolean[] emitted = new boolean[n];
         for (int i = 0; i < n; i++) {
@@ -1203,12 +1307,13 @@ public final class PixelCanvas {
     }
 
     private static void emitTextDraw(Line[] lines, TextDraw td, StringBuilder enc) {
-        int y = td.y(), idx = y / DialogFonts.LINE_HEIGHT, shift = y % DialogFonts.LINE_HEIGHT,
-            sp = td.micro() ? DialogFonts.MICRO_SPACE : (td.large() ? DialogFonts.LARGE_SPACE : 4), curX = td.x();
+        int y = td.y(), idx = y / DialogFonts.LINE_HEIGHT, shift = y % DialogFonts.LINE_HEIGHT, curX = td.x();
+        CustomFontCompiler.CompiledFont cf = td.customFont() == null ? null : DialogFonts.customFont(td.customFont());
+        int sp = cf != null ? cf.spaceAdvance() : (td.micro() ? DialogFonts.MICRO_SPACE : (td.large() ? DialogFonts.LARGE_SPACE : 4));
         Line line = lines[idx]; if (line == null) lines[idx] = line = new Line();
-        Key font = td.micro() ? DialogFonts.microKey(shift) : (td.large() ? DialogFonts.largeKey(shift) : DialogFonts.textKey(shift));
+        Key font = cf != null ? cf.fontKey(shift) : (td.micro() ? DialogFonts.microKey(shift) : (td.large() ? DialogFonts.largeKey(shift) : DialogFonts.textKey(shift)));
         ShadowColor sh = td.shadow() ? DEFAULT_SHADOW : null; TextColor col = cachedColor(td.colorRgb()); String s = td.text();
-        long styleKey = textStyleKey(td.micro(), td.bold(), td.shadow(), td.large(), shift, td.colorRgb());
+        long styleKey = cf != null ? -1L : textStyleKey(td.micro(), td.bold(), td.shadow(), td.large(), shift, td.colorRgb());
         if (!td.bold()) {
             enc.setLength(0); int adv = 0;
             for (int j = 0, len = s.length(); j < len; j++) {
@@ -1216,8 +1321,9 @@ public final class PixelCanvas {
                 if (ch == ' ') { enc.append(DialogFonts.space(sp)); adv += sp; }
                 else {
                     enc.append(ch);
-                    adv += td.micro() ? DialogFonts.microCharAdvance(ch)
-                        : (td.large() ? DialogFonts.largeCharWidth(ch, false) : DialogFonts.charWidth(ch, false));
+                    adv += cf != null ? cf.charWidth(ch, false)
+                        : (td.micro() ? DialogFonts.microCharAdvance(ch)
+                        : (td.large() ? DialogFonts.largeCharWidth(ch, false) : DialogFonts.charWidth(ch, false)));
                 }
             }
             line.emit(enc.toString(), adv, curX, font, -1, col, null, null, sh, false, styleKey);
@@ -1225,7 +1331,8 @@ public final class PixelCanvas {
             if (s.charAt(st) == ' ') { curX += sp; st++; continue; }
             int end = st; while (end < len && s.charAt(end) != ' ') end++;
             String w = s.substring(st, end);
-            int adv = td.large() ? DialogFonts.measureLarge(w, true) : DialogFonts.measure(w, true);
+            int adv = cf != null ? cf.measure(w, true)
+                : (td.large() ? DialogFonts.measureLarge(w, true) : DialogFonts.measure(w, true));
             line.emit(w, adv, curX, font, -1, col, null, null, sh, true, styleKey); curX += adv; st = end;
         }
     }
@@ -1298,6 +1405,9 @@ public final class PixelCanvas {
         public void drawNineSlice(String nineSliceId, int x, int y, int width, int height, int tintRgb) {
             root.drawNineSlice(nineSliceId, offsetX + x, offsetY + y, width, height, tintRgb);
         }
+        public void drawCustomFontText(String text, String fontId, int x, int y, int rgb, boolean bold, boolean shadow, Align align) {
+            root.drawCustomFontText(text, fontId, offsetX + x, offsetY + y, rgb, bold, shadow, align);
+        }
         public void drawText(String text, int x, int y, int rgb, boolean bold, boolean shadow, Align align) {
             root.drawText(text, offsetX + x, offsetY + y, rgb, bold, shadow, align);
         }
@@ -1318,6 +1428,18 @@ public final class PixelCanvas {
         public int drawWrappedMicro(String text, int x, int y, int maxWidth, int lineHeight, int maxLines,
                                     int rgb, boolean shadow, Align align) {
             return root.drawWrappedMicro(text, offsetX + x, offsetY + y, maxWidth, lineHeight, maxLines, rgb, shadow, align);
+        }
+        public void drawRichSpans(List<RichText.Span> spans, int x, int y,
+                                  boolean micro, boolean shadow, boolean large, Align align) {
+            root.drawRichSpans(spans, offsetX + x, offsetY + y, micro, shadow, large, align);
+        }
+        public void drawRichText(String text, int x, int y, int baseRgb, boolean baseBold,
+                                 boolean micro, boolean shadow, boolean large, Align align, ThemePalette theme) {
+            root.drawRichText(text, offsetX + x, offsetY + y, baseRgb, baseBold, micro, shadow, large, align, theme);
+        }
+        public int drawWrappedRichText(List<RichText.Span> spans, int x, int y, int maxWidth, int lineHeight, int maxLines,
+                                       boolean micro, boolean shadow, boolean large, Align align) {
+            return root.drawWrappedRichText(spans, offsetX + x, offsetY + y, maxWidth, lineHeight, maxLines, micro, shadow, large, align);
         }
         public void drawTileGrid(int x, int y, int cols, int rows, int tileSize, int[] colors) {
             root.drawTileGrid(offsetX + x, offsetY + y, cols, rows, tileSize, colors);

@@ -63,6 +63,9 @@ public final class DialogSkriptModule extends HierarchicalAddonModule {
         ExprDialogTheme.register(registry);
         ExprDialogThemes.register(registry);
         ExprDialogState.register(registry);
+        ExprDialogGlobalState.register(registry);
+        ExprDialogInput.register(registry);
+        ExprDialogSession.register(registry);
         ExprDialogPackInfo.register(registry);
         ExprDialogPackMetrics.register(registry);
 
@@ -78,10 +81,15 @@ public final class DialogSkriptModule extends HierarchicalAddonModule {
         EffAddTextElement.register(registry);
         EffAddBarElement.register(registry);
         EffAddHitboxElement.register(registry);
+        EffAddWidgetElement.register(registry);
         EffSetMenuRefreshTicks.register(registry);
         EffSetMenuHideFooter.register(registry);
         EffSetMenuStateDefault.register(registry);
         EffOpenDialogMenu.register(registry);
+        EffPushDialogMenu.register(registry);
+        EffPopDialogMenu.register(registry);
+        EffRunDialogAction.register(registry);
+        EffSetDialogElement.register(registry);
         EffCloseDialogMenu.register(registry);
         EffRefreshDialogMenu.register(registry);
         EffSetDialogState.register(registry);

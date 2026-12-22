@@ -82,11 +82,28 @@ public final class HttpPackHost implements PackHost {
     }
 
     @Override
-    public void sendToPlayer(Player player) {
+    public PackDelivery packDelivery() {
         PackSnapshot s = snapshot;
-        if (s == null || s.pack() == null || s.resolvedUrl() == null) return;
-        String prompt = plugin.getConfig().getString("pack.prompt-message", "Load the DialogUI custom UI resource pack");
-        platform.setResourcePack(player, s.packUuid(), s.resolvedUrl(), s.pack().sha1Bytes(), Component.text(prompt, TextColor.color(0xF4CE6A)), false);
+        if (s == null || s.pack() == null || s.resolvedUrl() == null || s.resolvedUrl().isBlank()) return null;
+        String prompt = plugin != null
+            ? plugin.getConfig().getString("pack.prompt-message", "Load the DialogUI custom UI resource pack")
+            : "Load the DialogUI custom UI resource pack";
+        boolean required = plugin != null && plugin.getConfig().getBoolean("pack.required", false);
+        return new PackDelivery(
+            s.packUuid(),
+            s.resolvedUrl(),
+            s.pack().sha1Hex(),
+            s.pack().sha1Bytes(),
+            Component.text(prompt, TextColor.color(0xF4CE6A)),
+            required
+        );
+    }
+
+    @Override
+    public void sendToPlayer(Player player) {
+        PackDelivery d = packDelivery();
+        if (d == null) return;
+        platform.setResourcePack(player, d.packUuid(), d.url(), d.sha1Bytes(), d.prompt(), d.required());
     }
 
     private void handle(HttpExchange ex) throws IOException {

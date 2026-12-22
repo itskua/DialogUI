@@ -16,3 +16,8 @@ build/
 versions/*/build/
 **/versions/*/build/
 !gradle/wrapper/gradle-wrapper.jar
+
+# Web Preview Studio
+web/node_modules/
+web/dist/
+*.tsbuildinfo

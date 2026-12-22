@@ -30,6 +30,7 @@ public final class DialogFonts {
     private static final byte[] MICRO_ADV = new byte[128];
     private static final Key[] TEXT_KEYS = new Key[LINE_HEIGHT], MICRO_KEYS = new Key[LINE_HEIGHT], LARGE_KEYS = new Key[LINE_HEIGHT];
     private static final String[] TEXT_JSONS = new String[LINE_HEIGHT], MICRO_JSONS = new String[LINE_HEIGHT], LARGE_JSONS = new String[LINE_HEIGHT];
+    private static volatile Map<String, CustomFontCompiler.CompiledFont> CUSTOM_FONTS = Map.of();
 
     static {
         for (int dx = -RADIUS; dx <= RADIUS; dx++) SPACE_TABLE[dx + RADIUS] = encodeSpace(dx);
@@ -58,14 +59,17 @@ public final class DialogFonts {
             mRows.add(chunk + "\0".repeat(16 - chunk.length()));
         }
         String microJson = new Gson().toJson(mRows);
+        String extJson = new Gson().toJson(ExtendedGlyphSheet.charRows());
         for (int s = 0; s < LINE_HEIGHT; s++) {
             TEXT_KEYS[s] = Key.key(NAMESPACE, "t" + s); MICRO_KEYS[s] = Key.key(NAMESPACE, "m" + s); LARGE_KEYS[s] = Key.key(NAMESPACE, "l" + s);
             TEXT_JSONS[s] = "{\"providers\":[" + SPACE_PROVIDER_JSON + ",{\"type\":\"space\",\"advances\":{\" \":4}},"
-                + "{\"type\":\"bitmap\",\"file\":\"minecraft:font/ascii.png\",\"height\":8,\"ascent\":" + (7 - s) + ",\"chars\":" + asciiJson + "}]}";
+                + "{\"type\":\"bitmap\",\"file\":\"minecraft:font/ascii.png\",\"height\":8,\"ascent\":" + (7 - s) + ",\"chars\":" + asciiJson + "},"
+                + "{\"type\":\"bitmap\",\"file\":\"" + NAMESPACE + ":font/ext_glyphs.png\",\"height\":8,\"ascent\":" + (7 - s) + ",\"chars\":" + extJson + "}]}";
             MICRO_JSONS[s] = "{\"providers\":[" + SPACE_PROVIDER_JSON + ",{\"type\":\"space\",\"advances\":{\" \":" + MICRO_SPACE + "}},"
                 + "{\"type\":\"bitmap\",\"file\":\"" + NAMESPACE + ":font/micro_caps.png\",\"height\":8,\"ascent\":" + (7 - s) + ",\"chars\":" + microJson + "}]}";
             LARGE_JSONS[s] = "{\"providers\":[" + SPACE_PROVIDER_JSON + ",{\"type\":\"space\",\"advances\":{\" \":" + LARGE_SPACE + "}},"
-                + "{\"type\":\"bitmap\",\"file\":\"minecraft:font/ascii.png\",\"height\":" + LARGE_HEIGHT + ",\"ascent\":" + (7 - s) + ",\"chars\":" + asciiJson + "}]}";
+                + "{\"type\":\"bitmap\",\"file\":\"minecraft:font/ascii.png\",\"height\":" + LARGE_HEIGHT + ",\"ascent\":" + (7 - s) + ",\"chars\":" + asciiJson + "},"
+                + "{\"type\":\"bitmap\",\"file\":\"" + NAMESPACE + ":font/ext_glyphs.png\",\"height\":" + LARGE_HEIGHT + ",\"ascent\":" + (7 - s) + ",\"chars\":" + extJson + "}]}";
         }
     }
 
@@ -95,14 +99,32 @@ public final class DialogFonts {
     public static String microFontJson(int shift) { return MICRO_JSONS[checkShift(shift)]; }
     public static String largeFontJson(int shift) { return LARGE_JSONS[checkShift(shift)]; }
     public static byte[] microSheetPng() { return MICRO_PNG; }
+    public static byte[] extGlyphSheetPng() { return ExtendedGlyphSheet.sheetPng(); }
+
+    public static void setCustomFonts(Map<String, CustomFontCompiler.CompiledFont> fonts) {
+        CUSTOM_FONTS = fonts == null || fonts.isEmpty() ? Map.of() : Map.copyOf(fonts);
+    }
+
+    public static CustomFontCompiler.CompiledFont customFont(String id) {
+        if (id == null || id.isBlank()) return null;
+        return CUSTOM_FONTS.get(CustomFontCompiler.normalizeFontId(id));
+    }
+
+    public static Set<String> customFontIds() { return CUSTOM_FONTS.keySet(); }
 
     public static char normalizeTextChar(char c) {
         if ((c >= 32 && c <= 126) || c == '\u2219') return c;
         if (c < 32 || c == 127) return 0;
-        return switch (c) { case '\u00b7', '\u2022' -> '\u2219'; case '\u2014', '\u2013' -> '-'; case '\u2018', '\u2019' -> '\''; case '\u201c', '\u201d' -> '"'; default -> '?'; };
+        if (c == '\u00b7' || c == '\u2022') return '\u2219';
+        if (ExtendedGlyphSheet.contains(c)) return c;
+        return switch (c) { case '\u2014', '\u2013' -> '-'; case '\u2018', '\u2019' -> '\''; case '\u201c', '\u201d' -> '"'; default -> '?'; };
     }
 
-    public static String normalizeText(String text) { return mapChars(text, c -> normalizeTextChar((char) c)); }
+    public static String normalizeText(String text) {
+        if (text == null || text.isEmpty()) return "";
+        if (text.contains("\uD83D\uDEE1")) text = text.replace("\uD83D\uDEE1", "\u26E8");
+        return mapChars(text, c -> normalizeTextChar((char) c));
+    }
     public static String normalizeMicroText(String text) { return mapChars(text, c -> normalizeMicro((char) c)); }
 
     private static String mapChars(String text, IntUnaryOperator fn) {
@@ -120,14 +142,16 @@ public final class DialogFonts {
 
     public static int charWidth(char c, boolean bold) {
         char m = normalizeTextChar(c); if (m == 0) return 0;
-        int base = (m >= 32 && m <= 126) ? ASCII_ADV[m - 32] : 2;
+        int base = (m >= 32 && m <= 126) ? ASCII_ADV[m - 32]
+            : (ExtendedGlyphSheet.contains(m) ? ExtendedGlyphSheet.advance(m) : 2);
         return (bold && m != ' ') ? base + 1 : base;
     }
 
     public static int largeCharWidth(char c, boolean bold) {
         char m = normalizeTextChar(c); if (m == 0) return 0;
         if (m == ' ') return LARGE_SPACE;
-        int base = (m >= 32 && m <= 126) ? ((ASCII_ADV[m - 32] - 1) * 2 + 1) : 3;
+        int base = (m >= 32 && m <= 126) ? ((ASCII_ADV[m - 32] - 1) * 2 + 1)
+            : (ExtendedGlyphSheet.contains(m) ? ((ExtendedGlyphSheet.advance(m) - 1) * 2 + 1) : 3);
         return bold ? base + 1 : base;
     }
 

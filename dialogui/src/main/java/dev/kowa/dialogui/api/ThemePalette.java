@@ -168,6 +168,11 @@ public record ThemePalette(
         return !trimmed.isEmpty() && trimmed.charAt(0) == '$';
     }
 
+    /** Returns {@code true} when {@code tokenName} matches a known semantic theme token. */
+    public static boolean hasToken(String tokenName) {
+        return canonicalToken(tokenName) != null;
+    }
+
     /** Resolves {@code $token}, {@code ${token}}, {@code #RRGGBB}, or {@code 0xRRGGBB} specs to RGB. */
     public int resolveColor(String spec, int fallbackRgb) {
         int fallback = fallbackRgb & 0xFFFFFF;

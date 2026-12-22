@@ -2,15 +2,21 @@ package dev.kowa.dialogui.menu;
 
 import dev.kowa.dialogui.animation.DialogAnimations;
 import dev.kowa.dialogui.animation.DialogAnimations.LoopMode;
+import dev.kowa.dialogui.api.CustomItemBridge;
+import dev.kowa.dialogui.api.DataSourceProvider;
 import dev.kowa.dialogui.api.DialogTheme;
 import dev.kowa.dialogui.api.DialogViewport;
+import dev.kowa.dialogui.api.LangRegistry;
 import dev.kowa.dialogui.api.PlaceholderApiBridge;
 import dev.kowa.dialogui.api.ThemePalette;
+import dev.kowa.dialogui.api.dialog.DialogAfterAction;
 import dev.kowa.dialogui.api.dialog.DialogButtonSpec;
 import dev.kowa.dialogui.api.dialog.DialogInputSpec;
 import dev.kowa.dialogui.api.dialog.DialogTypeSpec;
 import dev.kowa.dialogui.api.dialog.ItemBodySpec;
 import dev.kowa.dialogui.canvas.PixelCanvas;
+import dev.kowa.dialogui.canvas.RichText;
+import dev.kowa.dialogui.canvas.ShaderEffect;
 import dev.kowa.dialogui.menu.layout.ButtonWidget;
 import dev.kowa.dialogui.menu.layout.DividerWidget;
 import dev.kowa.dialogui.menu.layout.LayoutCompiler;
@@ -49,15 +55,29 @@ public final class YamlMenu {
         public static final int MAX_TOKENS = 128;
         public static final int MAX_AST_DEPTH = 16;
 
-        private sealed interface Node permits OrNode, AndNode, NotNode, CompareNode, TruthyNode {
+        private sealed interface Node permits OrNode, AndNode, NotNode, CompareNode, TruthyNode, ExprNode {
             boolean eval(Map<String, Object> state, Player player);
         }
-        private sealed interface Operand permits StateOperand, LiteralOperand, PapiOperand {
+        private record ExprNode(String expr) implements Node {
+            @Override public boolean eval(Map<String, Object> state, Player player) {
+                String resolved = expr.indexOf('%') >= 0 ? PlaceholderApiBridge.resolve(player, expr) : expr;
+                return ExpressionEngine.evalToBoolean(resolved, state);
+            }
+            @Override public String toString() { return "{= " + expr + " }"; }
+        }
+        private sealed interface Operand permits StateOperand, LiteralOperand, PapiOperand, ExprOperand {
             Object resolve(Map<String, Object> state, Player player);
+        }
+        private record ExprOperand(String expr) implements Operand {
+            @Override public Object resolve(Map<String, Object> state, Player player) {
+                String resolved = expr.indexOf('%') >= 0 ? PlaceholderApiBridge.resolve(player, expr) : expr;
+                try { return ExpressionEngine.eval(resolved, state); }
+                catch (Exception ex) { return ""; }
+            }
         }
         private record StateOperand(String key, boolean brace) implements Operand {
             @Override public Object resolve(Map<String, Object> state, Player player) {
-                Object v = state == null ? null : state.get(key);
+                Object v = lookupStateOrLang(state, key);
                 if (v == null && brace) return "";
                 return v;
             }
@@ -182,6 +202,11 @@ public final class YamlMenu {
             if (expr == null || expr.isBlank()) return null;
             if (expr.length() > MAX_EXPR_LENGTH) {
                 throw new IllegalArgumentException("Condition expression exceeds max length " + MAX_EXPR_LENGTH + ": " + expr.length());
+            }
+            String trimmed = expr.trim();
+            if (trimmed.startsWith("{=") && ExpressionEngine.findMatchingBrace(trimmed, 0) == trimmed.length() - 1) {
+                String inner = trimmed.substring(2, trimmed.length() - 1).trim();
+                return new Condition(new ExprNode(inner), new Legacy(null, false, null));
             }
             List<Token> tokens = tokenize(expr);
             if (tokens.isEmpty()) return null;
@@ -368,11 +393,19 @@ public final class YamlMenu {
                     if (!closed) throw new IllegalArgumentException("Unterminated string literal in condition: " + expr);
                     token = new Token(TokenType.STRING, sb.toString(), sb.toString());
                 } else if (c == '{') {
-                    int close = expr.indexOf('}', i + 1);
-                    if (close < 0) throw new IllegalArgumentException("Unterminated placeholder '{' in condition: " + expr);
-                    String key = expr.substring(i + 1, close);
-                    token = new Token(TokenType.BRACE, "{" + key + "}", key);
-                    i = close + 1;
+                    if (i + 1 < len && expr.charAt(i + 1) == '=') {
+                        int close = ExpressionEngine.findMatchingBrace(expr, i);
+                        if (close < 0) throw new IllegalArgumentException("Unterminated expression '{=' in condition: " + expr);
+                        String inner = expr.substring(i + 2, close).trim();
+                        token = new Token(TokenType.BRACE, expr.substring(i, close + 1), "=" + inner);
+                        i = close + 1;
+                    } else {
+                        int close = expr.indexOf('}', i + 1);
+                        if (close < 0) throw new IllegalArgumentException("Unterminated placeholder '{' in condition: " + expr);
+                        String key = expr.substring(i + 1, close);
+                        token = new Token(TokenType.BRACE, "{" + key + "}", key);
+                        i = close + 1;
+                    }
                 } else if (c == '%') {
                     int close = expr.indexOf('%', i + 1);
                     if (close < 0) {
@@ -503,7 +536,11 @@ public final class YamlMenu {
                     }
                     case STRING -> new LiteralOperand(t.value);
                     case NUMBER -> new LiteralOperand(t.value);
-                    case BRACE -> new StateOperand(String.valueOf(t.value), true);
+                    case BRACE -> {
+                        String rawKey = String.valueOf(t.value);
+                        if (rawKey.startsWith("=")) yield new ExprOperand(rawKey.substring(1).trim());
+                        yield new StateOperand(rawKey, true);
+                    }
                     case PAPI -> new PapiOperand(String.valueOf(t.value));
                     default -> throw new IllegalArgumentException("Expected operand but found '" + t.text + "' in condition expression");
                 };
@@ -597,24 +634,34 @@ public final class YamlMenu {
 
         public int asInt(Map<String, Object> st) {
             if (!dyn) return intVal;
-            if (key != null && st != null && st.get(key) instanceof Number n) return n.intValue();
-            try { return Integer.parseInt(asStr(st).trim()); } catch (Exception e) { return intVal; }
+            if (key != null && !key.startsWith("=") && st != null && st.get(key) instanceof Number n) return n.intValue();
+            String s = asStr(st).trim();
+            try { return Integer.parseInt(s); }
+            catch (Exception e) {
+                try {
+                    double d = Double.parseDouble(s);
+                    return Double.isFinite(d) ? (int) Math.round(d) : intVal;
+                } catch (Exception ignored) { return intVal; }
+            }
         }
         public int asCol(Map<String, Object> st) {
             if (themeToken != null) return ThemePalette.fromState(st).resolveToken(themeToken, intVal);
             if (!dyn) return intVal;
-            if (key != null && st != null && st.get(key) instanceof Number n) return n.intValue() & 0xFFFFFF;
+            if (key != null && !key.startsWith("=") && st != null && st.get(key) instanceof Number n) return n.intValue() & 0xFFFFFF;
             return ThemePalette.fromState(st).resolveColor(asStr(st), intVal);
         }
         public boolean asBool(Map<String, Object> st) {
             if (!dyn) return boolVal;
-            if (key != null && st != null && st.get(key) instanceof Boolean b) return b;
+            if (key != null && !key.startsWith("=") && st != null && st.get(key) instanceof Boolean b) return b;
             String s = asStr(st).trim();
             return s.isEmpty() ? boolVal : Boolean.parseBoolean(s);
         }
         public String asStr(Map<String, Object> st) {
             if (!dyn) return raw;
-            if (key != null) { Object v = st == null ? null : st.get(key); return v == null ? "" : String.valueOf(v); }
+            if (raw != null && raw.contains("{=")) {
+                return ExpressionEngine.resolveTemplate(raw, st);
+            }
+            if (key != null) { Object v = lookupStateOrLang(st, key); return v == null ? "" : String.valueOf(v); }
             if (st == null) return raw == null ? "" : raw;
             String[] lits = this.literals;
             String[] ks = this.keys;
@@ -623,7 +670,7 @@ public final class YamlMenu {
             StringBuilder sb = new StringBuilder(raw.length() + 16);
             for (int i = 0; i < n; i++) {
                 sb.append(lits[i]);
-                Object v = st.get(ks[i]);
+                Object v = lookupStateOrLang(st, ks[i]);
                 if (v != null) sb.append(v);
             }
             sb.append(lits[n]);
@@ -653,7 +700,17 @@ public final class YamlMenu {
             this(id, cached, displayHeight, false, null, 0, 0, 0, 0, 0, 0, false);
         }
     }
-    public sealed interface Element permits SpriteEl, TextEl, BarEl, HitboxEl, PlayerHeadEl, AtlasSpriteEl, SmoothBarEl, NineSliceEl, RepeatEl, WidgetEl, DelayedEl { Condition when(); }
+    public static final String ELEMENT_OVERRIDE_PREFIX = "__el.";
+
+    public sealed interface Element permits SpriteEl, TextEl, BarEl, HitboxEl, PlayerHeadEl, AtlasSpriteEl, SmoothBarEl, NineSliceEl, RepeatEl, WidgetEl, DelayedEl, IdentifiedEl { Condition when(); }
+    public record IdentifiedEl(String id, Element inner) implements Element {
+        public IdentifiedEl {
+            if (id == null || id.isBlank()) throw new IllegalArgumentException("IdentifiedEl id must not be blank");
+            id = id.trim();
+            if (inner == null) throw new IllegalArgumentException("IdentifiedEl inner element must not be null");
+        }
+        @Override public Condition when() { return inner.when(); }
+    }
     public record DelayedEl(int enterDelay, Element inner) implements Element {
         public DelayedEl {
             enterDelay = Math.max(0, enterDelay);
@@ -662,22 +719,27 @@ public final class YamlMenu {
         @Override public Condition when() { return inner.when(); }
     }
     public record SpriteEl(Val sprite, Val x, Val y, Val tint, Condition when,
-                           List<String> frames, int[] tintFrames, int frameTicks, LoopMode loop) implements Element {
+                           List<String> frames, int[] tintFrames, int frameTicks, LoopMode loop, ShaderEffect effect) implements Element {
         public SpriteEl {
             frames = frames == null ? List.of() : List.copyOf(frames);
             tintFrames = tintFrames == null ? new int[0] : tintFrames.clone();
             frameTicks = Math.max(1, frameTicks);
             loop = loop == null ? LoopMode.LOOP : loop;
+            effect = effect == null ? ShaderEffect.NONE : effect;
+        }
+        public SpriteEl(Val sprite, Val x, Val y, Val tint, Condition when,
+                        List<String> frames, int[] tintFrames, int frameTicks, LoopMode loop) {
+            this(sprite, x, y, tint, when, frames, tintFrames, frameTicks, loop, ShaderEffect.NONE);
         }
         public SpriteEl(Val sprite, Val x, Val y, Val tint, Condition when) {
-            this(sprite, x, y, tint, when, List.of(), new int[0], 10, LoopMode.LOOP);
+            this(sprite, x, y, tint, when, List.of(), new int[0], 10, LoopMode.LOOP, ShaderEffect.NONE);
         }
         public boolean animated() { return !frames.isEmpty() || tintFrames.length > 0; }
     }
     public record TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
                          int[] tintFrames, int frameTicks, LoopMode loop,
                          boolean wrap, int lineHeight, int maxLines, boolean shadowExplicit,
-                         boolean large, int typewriterChars) implements Element {
+                         boolean large, int typewriterChars, String customFont, String id, ShaderEffect effect) implements Element {
         public TextEl {
             tintFrames = tintFrames == null ? new int[0] : tintFrames.clone();
             frameTicks = Math.max(1, frameTicks);
@@ -686,6 +748,30 @@ public final class YamlMenu {
             maxLines = Math.max(0, maxLines);
             large = !micro && large;
             typewriterChars = Math.max(0, typewriterChars);
+            customFont = customFont == null || customFont.isBlank() ? null : customFont.trim();
+            id = id == null || id.isBlank() ? null : id.trim();
+            effect = effect == null ? ShaderEffect.NONE : effect;
+        }
+        public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
+                      int[] tintFrames, int frameTicks, LoopMode loop,
+                      boolean wrap, int lineHeight, int maxLines, boolean shadowExplicit,
+                      boolean large, int typewriterChars, String customFont, String id) {
+            this(text, x, y, color, align, micro, bold, shadow, maxW, when, tintFrames, frameTicks, loop,
+                wrap, lineHeight, maxLines, shadowExplicit, large, typewriterChars, customFont, id, ShaderEffect.NONE);
+        }
+        public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
+                      int[] tintFrames, int frameTicks, LoopMode loop,
+                      boolean wrap, int lineHeight, int maxLines, boolean shadowExplicit,
+                      boolean large, int typewriterChars, String customFont) {
+            this(text, x, y, color, align, micro, bold, shadow, maxW, when, tintFrames, frameTicks, loop,
+                wrap, lineHeight, maxLines, shadowExplicit, large, typewriterChars, customFont, null);
+        }
+        public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
+                      int[] tintFrames, int frameTicks, LoopMode loop,
+                      boolean wrap, int lineHeight, int maxLines, boolean shadowExplicit,
+                      boolean large, int typewriterChars) {
+            this(text, x, y, color, align, micro, bold, shadow, maxW, when, tintFrames, frameTicks, loop,
+                wrap, lineHeight, maxLines, shadowExplicit, large, typewriterChars, null);
         }
         public TextEl(Val text, Val x, Val y, Val color, PixelCanvas.Align align, boolean micro, Val bold, Val shadow, int maxW, Condition when,
                       int[] tintFrames, int frameTicks, LoopMode loop,
@@ -729,13 +815,17 @@ public final class YamlMenu {
         public int totalInt(Map<String, Object> state) { return Math.max(1, total.asInt(state)); }
     }
     public record NineSliceEl(Val sprite, Val x, Val y, Val width, Val height, Val tint, Condition when) implements Element {}
-    public record RepeatEl(Val items, Val count, String as, String indexAs, int columns, int dx, int dy,
+    public record RepeatEl(Val items, Val source, Val count, String as, String indexAs, int columns, int dx, int dy,
                            int offsetX, int offsetY, Val offset, Val limit, Condition when, List<Element> elements) implements Element {
         public RepeatEl {
             as = as == null || as.isBlank() ? "item" : as;
             indexAs = indexAs == null || indexAs.isBlank() ? "index" : indexAs;
             if (columns < 1) throw new IllegalArgumentException("repeat columns must be >= 1: " + columns);
             elements = elements == null ? List.of() : List.copyOf(elements);
+        }
+        public RepeatEl(Val items, Val count, String as, String indexAs, int columns, int dx, int dy,
+                        int offsetX, int offsetY, Val offset, Val limit, Condition when, List<Element> elements) {
+            this(items, null, count, as, indexAs, columns, dx, dy, offsetX, offsetY, offset, limit, when, elements);
         }
     }
     public record WidgetEl(Widget widget) implements Element {
@@ -790,11 +880,17 @@ public final class YamlMenu {
         }
     }
 
-    private record ItemBodyDef(Material material, int amount, Val name, List<Val> lore, Val description,
+    private record ItemBodyDef(Material material, String customSpec, int amount, Val name, List<Val> lore, Val description,
                                int descriptionWidth, boolean showTooltip, boolean showDecorations,
                                int width, int height, Condition when) {
         ItemBodySpec build(Map<String, Object> state, Player player) {
-            ItemStack item = createItemStack(material, amount);
+            ItemStack item = null;
+            if (customSpec != null && !customSpec.isBlank()) {
+                item = CustomItemBridge.resolveCustomItem(customSpec, amount);
+            }
+            if (item == null) {
+                item = createItemStack(material, amount);
+            }
             if (name != null || lore != null) applyItemMeta(item, name, lore, state, player);
             Component desc = description == null ? null : parseMultilineComponent(applyPapi(description.asStr(state), player));
             return new ItemBodySpec(item, desc, descriptionWidth, showDecorations, showTooltip, width, height);
@@ -810,11 +906,15 @@ public final class YamlMenu {
 
     private record DialogTypeDef(String type, Val title, Val externalTitle, int submitColumns,
                                  Val exitLabel, int exitWidth, ButtonDef yes, ButtonDef no,
-                                 List<String> dialogs, int buttonWidth) {
+                                 List<String> dialogs, int buttonWidth,
+                                 boolean canCloseWithEscape, boolean pause, DialogAfterAction afterAction) {
         void apply(PixelCanvas canvas, Map<String, Object> state, Player player) {
             if (title != null) canvas.setTitle(componentOf(title, state, player));
             if (externalTitle != null) canvas.setExternalTitle(componentOf(externalTitle, state, player));
             if (submitColumns > 0) canvas.setSubmitColumns(submitColumns);
+            canvas.setCanCloseWithEscape(canCloseWithEscape);
+            canvas.setPause(pause);
+            canvas.setAfterAction(afterAction);
             Component exit = exitLabel == null ? null : componentOf(exitLabel, state, player);
             switch (type) {
                 case "multi_action" -> canvas.setDialogType(DialogTypeSpec.MultiAction.of(submitColumns, exit, exitWidth));
@@ -833,6 +933,43 @@ public final class YamlMenu {
                                   List<InputDef> inputDefs, List<ItemBodyDef> itemDefs, List<ButtonDef> buttonDefs,
                                   DialogTypeDef dialogType) {}
 
+    /** Reusable parameterized YAML action function invoked via {@code call:<name>(arg1, arg2)}. */
+    public record MenuFunction(String name, List<String> params, String actions) {
+        public MenuFunction {
+            name = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
+            params = params == null ? List.of() : List.copyOf(params);
+            actions = actions == null ? "" : actions;
+        }
+    }
+
+    /** Typed command argument specification parsed from e.g. {@code command: "profile <target:player> [page:int]"}. */
+    public record CommandArg(String name, String type, boolean required) {
+        public CommandArg {
+            name = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
+            type = (type == null || type.isBlank()) ? "string" : type.trim().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Declarative zero-code event triggers for opening this menu automatically. */
+    public record Triggers(
+        boolean onFirstJoin,
+        boolean onJoin,
+        int onJoinDelayTicks,
+        Set<Material> rightClickItems,
+        String rightClickName,
+        Set<String> keybinds
+    ) {
+        public Triggers(boolean onFirstJoin, boolean onJoin, int onJoinDelayTicks, Set<Material> rightClickItems, String rightClickName) {
+            this(onFirstJoin, onJoin, onJoinDelayTicks, rightClickItems, rightClickName, Set.of());
+        }
+        public static final Triggers NONE = new Triggers(false, false, 20, Set.of(), null, Set.of());
+        public boolean hasAny() {
+            return onFirstJoin || onJoin
+                || (rightClickItems != null && !rightClickItems.isEmpty())
+                || (keybinds != null && !keybinds.isEmpty());
+        }
+    }
+
     private final String id;
     private final int width, height;
     private final boolean hideFooter;
@@ -842,10 +979,22 @@ public final class YamlMenu {
     private final String permission;
     private final boolean commandOpenable;
     private final String command;
+    private final List<CommandArg> commandArgs;
     private final List<String> aliases;
     private final String commandDescription;
     private final String themeId;
     private final boolean themeLocked;
+    private final String defaultClickSound;
+    private final String defaultOpenSound;
+    private final Set<String> persistKeys;
+    private final boolean pauseMenu;
+    private final boolean quickAction;
+    private final Triggers triggers;
+    private final Map<String, MenuFunction> functions;
+    private final boolean closeOnDamage;
+    private final boolean closeOnDeath;
+    private final boolean reopenPrevious;
+    private final String bedrockMode;
     private final Map<String, Object> stateDefaults;
     private final List<InlineSprite> inlineSprites;
     private final Element[] elements;
@@ -857,16 +1006,31 @@ public final class YamlMenu {
 
     private YamlMenu(String id, int w, int h, boolean hideFooter, int refreshTicks, int enterTicks, int enterDurationTicks,
                      String permission, boolean commandOpenable,
-                     String command, List<String> aliases, String commandDescription,
+                     String command, List<CommandArg> commandArgs, List<String> aliases, String commandDescription,
                      String themeId, boolean themeLocked,
+                     String defaultClickSound, String defaultOpenSound,
+                     Set<String> persistKeys, boolean pauseMenu, boolean quickAction, Triggers triggers,
+                     Map<String, MenuFunction> functions,
+                     boolean closeOnDamage, boolean closeOnDeath, boolean reopenPrevious, String bedrockMode,
                      Map<String, Object> def, List<InlineSprite> sp, Element[] els,
                      List<InputDef> inputDefs, List<ItemBodyDef> itemDefs, List<ButtonDef> buttonDefs,
                      DialogTypeDef rootDialogType, Map<String, BreakpointPlan> breakpoints) {
         this.id = id; this.width = w; this.height = h; this.hideFooter = hideFooter; this.refreshTicks = refreshTicks;
         this.enterTicks = enterTicks; this.enterDurationTicks = enterDurationTicks;
         this.permission = permission; this.commandOpenable = commandOpenable;
-        this.command = command; this.aliases = aliases; this.commandDescription = commandDescription;
+        this.command = command; this.commandArgs = commandArgs == null ? List.of() : List.copyOf(commandArgs);
+        this.aliases = aliases; this.commandDescription = commandDescription;
         this.themeId = themeId; this.themeLocked = themeLocked;
+        this.defaultClickSound = defaultClickSound; this.defaultOpenSound = defaultOpenSound;
+        this.persistKeys = persistKeys == null || persistKeys.isEmpty() ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(persistKeys));
+        this.pauseMenu = pauseMenu;
+        this.quickAction = quickAction;
+        this.triggers = triggers == null ? Triggers.NONE : triggers;
+        this.functions = functions == null || functions.isEmpty() ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(functions));
+        this.closeOnDamage = closeOnDamage;
+        this.closeOnDeath = closeOnDeath;
+        this.reopenPrevious = reopenPrevious;
+        this.bedrockMode = (bedrockMode == null || bedrockMode.isBlank()) ? "auto" : bedrockMode.trim();
         this.stateDefaults = def; this.inlineSprites = sp; this.elements = els;
         this.inputDefs = inputDefs; this.itemDefs = itemDefs; this.buttonDefs = buttonDefs;
         this.rootPlan = new BreakpointPlan(w, h, hideFooter, els, inputDefs, itemDefs, buttonDefs, rootDialogType);
@@ -887,11 +1051,84 @@ public final class YamlMenu {
     public boolean publicMenu() { return commandOpenable; }
     public boolean isPublic() { return commandOpenable; }
     public String command() { return command; }
+    public List<CommandArg> commandArgs() { return commandArgs; }
     public List<String> aliases() { return aliases; }
     public String commandDescription() { return commandDescription; }
     public String themeId() { return themeId; }
     public boolean themeLocked() { return themeLocked; }
+    public String defaultClickSound() { return defaultClickSound; }
+    public String defaultOpenSound() { return defaultOpenSound; }
+    public Set<String> persistKeys() { return persistKeys; }
+    public boolean pauseMenu() { return pauseMenu; }
+    public boolean quickAction() { return quickAction; }
+    public Triggers triggers() { return triggers; }
+    public Map<String, MenuFunction> functions() { return functions; }
+    public boolean closeOnDamage() { return closeOnDamage; }
+    public boolean closeOnDeath() { return closeOnDeath; }
+    public boolean reopenPrevious() { return reopenPrevious; }
+    public String bedrockMode() { return bedrockMode; }
     public Map<String, Object> stateDefaults() { return stateDefaults; }
+
+    /**
+     * Expands a {@code fn(arg1, arg2)} invocation against this menu's {@code functions:} map.
+     * Returns {@code null} if no matching function exists.
+     */
+    public String expandFunctionCall(String callSpec) {
+        if (callSpec == null || callSpec.isBlank() || functions.isEmpty()) return null;
+        String trimmed = callSpec.trim();
+        int lp = trimmed.indexOf('(');
+        String fnName;
+        List<String> args = new ArrayList<>();
+        if (lp < 0) {
+            fnName = trimmed.toLowerCase(Locale.ROOT);
+        } else {
+            fnName = trimmed.substring(0, lp).trim().toLowerCase(Locale.ROOT);
+            int rp = trimmed.lastIndexOf(')');
+            String argBody = (rp > lp) ? trimmed.substring(lp + 1, rp) : trimmed.substring(lp + 1);
+            args = splitCallArgs(argBody);
+        }
+        MenuFunction fn = functions.get(fnName);
+        if (fn == null) return null;
+        String body = fn.actions();
+        List<String> params = fn.params();
+        for (int i = 0; i < params.size(); i++) {
+            String val = i < args.size() ? args.get(i) : "";
+            body = body.replace("{" + params.get(i) + "}", val);
+        }
+        return body;
+    }
+
+    private static List<String> splitCallArgs(String body) {
+        List<String> out = new ArrayList<>();
+        if (body == null || body.isBlank()) return out;
+        StringBuilder cur = new StringBuilder();
+        char quote = 0;
+        int parenDepth = 0;
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (quote != 0) {
+                if (c == '\\' && i + 1 < body.length()) cur.append(body.charAt(++i));
+                else if (c == quote) quote = 0;
+                else cur.append(c);
+            } else if (c == '\'' || c == '"') {
+                quote = c;
+            } else if (c == '(') {
+                parenDepth++;
+                cur.append(c);
+            } else if (c == ')') {
+                if (parenDepth > 0) parenDepth--;
+                cur.append(c);
+            } else if (c == ',' && parenDepth == 0) {
+                out.add(cur.toString().trim());
+                cur.setLength(0);
+            } else {
+                cur.append(c);
+            }
+        }
+        String last = cur.toString().trim();
+        if (!last.isEmpty() || !out.isEmpty()) out.add(last);
+        return out;
+    }
     public boolean hasBreakpoints() { return !breakpoints.isEmpty(); }
     public boolean responsive() { return !breakpoints.isEmpty(); }
     public Set<String> breakpointIds() { return breakpoints.keySet(); }
@@ -984,62 +1221,28 @@ public final class YamlMenu {
         if (mw < 1 || mw > 992 || mh < 1 || mh > SpriteAtlas.MAX_CANVAS_HEIGHT) throw new IllegalArgumentException("Invalid menu size: " + mw + "x" + mh);
 
         Map<String, Object> defaults = new LinkedHashMap<>();
+        Set<String> persistKeys = new LinkedHashSet<>();
+        Object rawPersist = cfg.get("persist-keys");
+        if (rawPersist == null) rawPersist = cfg.get("persist_keys");
+        if (rawPersist instanceof Collection<?> col) {
+            for (Object o : col) if (o != null && !String.valueOf(o).isBlank()) persistKeys.add(String.valueOf(o).trim());
+        } else if (rawPersist != null) {
+            for (String p : String.valueOf(rawPersist).split(",")) if (!p.isBlank()) persistKeys.add(p.trim());
+        }
         ConfigurationSection sec = cfg.getConfigurationSection("state-defaults");
-        if (sec != null) for (String k : sec.getKeys(false)) defaults.put(k, sec.get(k));
-
-        List<InlineSprite> sprites = new ArrayList<>();
-        for (Map<?, ?> m : cfg.getMapList("sprites")) {
-            String shape = str(m, "shape", "rounded_box");
-            boolean isNine = "nine_slice".equalsIgnoreCase(shape) || "nineslice".equalsIgnoreCase(shape);
-            String spriteId = str(m, "id", "");
-            if (isNine) {
-                int bw = num(m, "width", 16), bh = num(m, "height", 16);
-                if (bw < 1 || bw > 992 || bh < 1 || bh > SpriteAtlas.MAX_CANVAS_HEIGHT)
-                    throw new IllegalArgumentException("Invalid sprite size: " + bw + "x" + bh);
-                String borderRaw = m.get("border") == null ? null : String.valueOf(m.get("border")).trim();
-                boolean borderIsColor = borderRaw != null && !borderRaw.isEmpty()
-                    && (borderRaw.startsWith("#") || borderRaw.startsWith("0x") || borderRaw.startsWith("0X"));
-                String borderColorStr = m.get("border-color") == null ? null : String.valueOf(m.get("border-color")).trim();
-                int uniform = 4;
-                if (borderRaw != null && !borderRaw.isEmpty()) {
-                    if (borderIsColor) {
-                        if (borderColorStr == null || borderColorStr.isEmpty()) borderColorStr = borderRaw;
-                    } else {
-                        uniform = parseInt(borderRaw, 4);
-                    }
+        if (sec != null) {
+            for (String k : sec.getKeys(false)) {
+                Object val = sec.get(k);
+                if (val instanceof ConfigurationSection nested && (nested.contains("value") || nested.contains("persist"))) {
+                    if (nested.getBoolean("persist", false)) persistKeys.add(k);
+                    defaults.put(k, nested.get("value"));
+                } else {
+                    defaults.put(k, val);
                 }
-                if (m.get("slice-border") != null) uniform = num(m, "slice-border", uniform);
-                int fill = parseColor(str(m, "fill", "#11141C"), 0xFF11141C, true);
-                int sheen = parseColor(str(m, "sheen", "#161A26"), 0xFF161A26, true);
-                int borderColor = parseColor(borderColorStr != null ? borderColorStr : "#1F2534", 0xFF1F2534, true);
-                int bl = m.get("border-left") != null ? num(m, "border-left", uniform) : uniform;
-                int bt = m.get("border-top") != null ? num(m, "border-top", uniform) : uniform;
-                int br = m.get("border-right") != null ? num(m, "border-right", uniform) : uniform;
-                int bb = m.get("border-bottom") != null ? num(m, "border-bottom", uniform) : uniform;
-                if (bl < 0 || bt < 0 || br < 0 || bb < 0) throw new IllegalArgumentException("Invalid nine-slice borders");
-                String source = str(m, "source", null);
-                if (source != null && source.isBlank()) source = null;
-                if (source == null && ((long) bl + br > 16 || (long) bt + bb > 16))
-                    throw new IllegalArgumentException("nine-slice borders exceed 16x16 base template: " + bl + "," + bt + "," + br + "," + bb);
-                BufferedImage base = PackIO.roundedBox(16, 16, fill, borderColor, sheen);
-                PackIO.CachedPng cached = new PackIO.CachedPng(base, PackIO.encodePng(base), SpriteAtlas.computeAdvance(base));
-                boolean widthSpecified = m.containsKey("width") && m.get("width") != null;
-                boolean heightSpecified = m.containsKey("height") && m.get("height") != null;
-                boolean registerSlices = bool(m, "register-slices", false) || !(widthSpecified && heightSpecified);
-                int displayHeight = parseInlineDisplayHeight(m, bh);
-                sprites.add(new InlineSprite(spriteId, cached, displayHeight, true, source, bl, bt, br, bb, bw, bh, registerSlices));
-            } else {
-                int w = num(m, "width", 16), h = num(m, "height", 16), ch = Math.max(8, h);
-                if (w < 1 || w > 992 || h < 1 || h > SpriteAtlas.MAX_CANVAS_HEIGHT) throw new IllegalArgumentException("Invalid sprite size: " + w + "x" + h);
-                BufferedImage img = "solid_rect".equalsIgnoreCase(shape)
-                    ? PackIO.solidRect(w, h, parseColor(str(m, "fill", "#11141C"), 0xFF11141C, true))
-                    : PackIO.roundedBox(w, h, parseColor(str(m, "fill", "#11141C"), 0xFF11141C, true),
-                        parseColor(str(m, "border", "#1F2534"), 0xFF1F2534, true), parseColor(str(m, "sheen", "#161A26"), 0xFF161A26, true));
-                if (ch != h) { BufferedImage pad = new BufferedImage(w, ch, BufferedImage.TYPE_INT_ARGB); PackIO.blit(pad, img, 0, 0); img = pad; }
-                int displayHeight = parseInlineDisplayHeight(m, ch);
-                sprites.add(new InlineSprite(spriteId, new PackIO.CachedPng(img, PackIO.encodePng(img), SpriteAtlas.computeAdvance(img)), displayHeight));
             }
         }
+
+        List<InlineSprite> sprites = InlineSpriteParser.parseInlineSprites(cfg);
         List<InputDef> inputDefs = List.copyOf(parseInputDefs(cfg));
         List<ItemBodyDef> itemDefs = List.copyOf(parseItemDefs(cfg));
         List<ButtonDef> submitDefs = List.copyOf(parseButtonDefs(cfg, "submit"));
@@ -1140,14 +1343,134 @@ public final class YamlMenu {
         boolean commandOpenable = true;
         if (cfg.contains("command-openable")) commandOpenable = cfg.getBoolean("command-openable", true);
         else if (cfg.contains("public")) commandOpenable = cfg.getBoolean("public", true);
-        String command = normalizeCommandToken(cfg.getString("command", null));
+        String rawCommand = cfg.getString("command", null);
+        String command = parseCommandBase(rawCommand);
+        List<CommandArg> commandArgs = parseCommandArgs(rawCommand);
         List<String> aliases = parseAliases(cfg.get("aliases"), command);
         String rawCommandDescription = cfg.getString("command-description", null);
         String commandDescription = rawCommandDescription == null || rawCommandDescription.isBlank()
             ? "Opens the " + menuId + " DialogUI menu" : rawCommandDescription.trim();
+        String defaultClickSound = firstNonBlank(cfg.getString("default-click-sound"), cfg.getString("click-sound"));
+        String defaultOpenSound = firstNonBlank(cfg.getString("default-open-sound"), cfg.getString("open-sound"));
+        boolean pauseMenu = cfg.getBoolean("pause-menu", cfg.getBoolean("pause_menu", false));
+        boolean quickAction = cfg.getBoolean("quick-action", cfg.getBoolean("quick_action", cfg.getBoolean("quick-actions", false)));
+        Triggers triggers = parseTriggers(cfg.getConfigurationSection("triggers"));
+        Map<String, MenuFunction> functions = parseFunctions(cfg.getConfigurationSection("functions"));
+        boolean closeOnDamage = cfg.getBoolean("close-on-damage", cfg.getBoolean("close_on_damage", false));
+        boolean closeOnDeath = cfg.getBoolean("close-on-death", cfg.getBoolean("close_on_death", false));
+        boolean reopenPrevious = cfg.getBoolean("reopen-previous", cfg.getBoolean("reopen_previous", false));
+        String bedrockMode = cfg.getString("bedrock", "auto");
         return new YamlMenu(menuId, mw, mh, rootHideFooter, refresh, enterTicks, enterDuration,
-            permission, commandOpenable, command, aliases, commandDescription, themeId, themeLocked,
+            permission, commandOpenable, command, commandArgs, aliases, commandDescription, themeId, themeLocked,
+            defaultClickSound, defaultOpenSound, persistKeys, pauseMenu, quickAction, triggers,
+            functions, closeOnDamage, closeOnDeath, reopenPrevious, bedrockMode,
             defaults, sprites, elementArr, inputDefs, itemDefs, buttonDefs, rootDialogType, breakpoints);
+    }
+
+    private static String parseCommandBase(String raw) {
+        String norm = normalizeCommandToken(raw);
+        if (norm == null) return null;
+        int sp = norm.indexOf(' ');
+        return sp > 0 ? norm.substring(0, sp).trim() : norm;
+    }
+
+    private static List<CommandArg> parseCommandArgs(String raw) {
+        if (raw == null || raw.isBlank()) return List.of();
+        String trimmed = raw.trim();
+        while (trimmed.startsWith("/")) trimmed = trimmed.substring(1).trim();
+        int sp = trimmed.indexOf(' ');
+        if (sp < 0) return List.of();
+        String rest = trimmed.substring(sp + 1).trim();
+        if (rest.isEmpty()) return List.of();
+        List<CommandArg> out = new ArrayList<>();
+        for (String tok : rest.split("\\s+")) {
+            if (tok.length() < 3) continue;
+            boolean req = tok.startsWith("<") && tok.endsWith(">");
+            boolean opt = tok.startsWith("[") && tok.endsWith("]");
+            if (!req && !opt) continue;
+            String inner = tok.substring(1, tok.length() - 1).trim();
+            if (inner.isEmpty()) continue;
+            int colon = inner.indexOf(':');
+            String name = colon > 0 ? inner.substring(0, colon).trim() : inner;
+            String type = colon > 0 ? inner.substring(colon + 1).trim() : "string";
+            if (!name.isEmpty()) out.add(new CommandArg(name, type, req));
+        }
+        return List.copyOf(out);
+    }
+
+    private static Map<String, MenuFunction> parseFunctions(ConfigurationSection sec) {
+        if (sec == null) return Map.of();
+        Map<String, MenuFunction> out = new LinkedHashMap<>();
+        for (String fnName : sec.getKeys(false)) {
+            if (fnName == null || fnName.isBlank()) continue;
+            String key = fnName.trim().toLowerCase(Locale.ROOT);
+            Object raw = sec.get(fnName);
+            if (raw instanceof ConfigurationSection sub) {
+                List<String> params = new ArrayList<>();
+                Object rawParams = sub.get("params");
+                if (rawParams instanceof Collection<?> col) {
+                    for (Object p : col) if (p != null && !String.valueOf(p).isBlank()) params.add(String.valueOf(p).trim());
+                } else if (rawParams != null) {
+                    for (String p : String.valueOf(rawParams).split(",")) if (!p.isBlank()) params.add(p.trim());
+                }
+                Object rawAct = sub.get("actions") != null ? sub.get("actions") : sub.get("action");
+                String actions;
+                if (rawAct instanceof Collection<?> col) {
+                    List<String> parts = new ArrayList<>();
+                    for (Object a : col) if (a != null && !String.valueOf(a).isBlank()) parts.add(String.valueOf(a).trim());
+                    actions = String.join(";", parts);
+                } else {
+                    actions = rawAct == null ? "" : String.valueOf(rawAct).trim();
+                }
+                out.put(key, new MenuFunction(key, params, actions));
+            } else if (raw != null) {
+                out.put(key, new MenuFunction(key, List.of(), String.valueOf(raw).trim()));
+            }
+        }
+        return out;
+    }
+
+    private static Triggers parseTriggers(ConfigurationSection sec) {
+        if (sec == null) return Triggers.NONE;
+        boolean onFirstJoin = sec.getBoolean("on-first-join", sec.getBoolean("on_first_join", false));
+        boolean onJoin = sec.getBoolean("on-join", sec.getBoolean("on_join", false));
+        int delay = Math.max(0, sec.getInt("on-join-delay-ticks", sec.getInt("delay-ticks", 20)));
+        Object rawItem = sec.get("right-click-item");
+        if (rawItem == null) rawItem = sec.get("right_click_item");
+        if (rawItem == null) rawItem = sec.get("right-click-items");
+        Set<Material> items = new LinkedHashSet<>();
+        if (rawItem instanceof Collection<?> col) {
+            for (Object o : col) {
+                if (o == null) continue;
+                Material m = Material.matchMaterial(String.valueOf(o).trim());
+                if (m != null) items.add(m);
+            }
+        } else if (rawItem != null) {
+            for (String part : String.valueOf(rawItem).split(",")) {
+                if (part.isBlank()) continue;
+                Material m = Material.matchMaterial(part.trim());
+                if (m != null) items.add(m);
+            }
+        }
+        String rcName = firstNonBlank(sec.getString("right-click-name"), sec.getString("right_click_name"));
+        Object rawKeys = sec.get("key") != null ? sec.get("key") : (sec.get("keys") != null ? sec.get("keys") : sec.get("keybind"));
+        Set<String> keybinds = new LinkedHashSet<>();
+        if (rawKeys instanceof Collection<?> col) {
+            for (Object o : col) if (o != null && !String.valueOf(o).isBlank()) keybinds.add(String.valueOf(o).trim().toLowerCase(Locale.ROOT));
+        } else if (rawKeys != null) {
+            for (String p : String.valueOf(rawKeys).split(",")) if (!p.isBlank()) keybinds.add(p.trim().toLowerCase(Locale.ROOT));
+        }
+        return new Triggers(onFirstJoin, onJoin, delay,
+            items.isEmpty() ? Set.of() : Collections.unmodifiableSet(items),
+            rcName,
+            keybinds.isEmpty() ? Set.of() : Collections.unmodifiableSet(keybinds));
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) return v.trim();
+        }
+        return null;
     }
 
     private static boolean usesLayoutContainers(List<Map<?, ?>> elements) {
@@ -1262,8 +1585,9 @@ public final class YamlMenu {
                     int[] tintFrames = colorList(m, "tint-frames", "color-frames");
                     int frameTicks = Math.max(1, num(m, "frame-ticks", 10));
                     LoopMode loop = DialogAnimations.parseLoopMode(str(m, "loop", "loop"));
+                    ShaderEffect effect = ShaderEffect.parse(str(m, "effect", null));
                     elems.add(new SpriteEl(Val.of(str(m, "sprite", ""), 0, 0, false), xVal, y,
-                        Val.of(str(m, "tint", "#FFFFFF"), 2, 0xFFFFFF, false), c, frames, tintFrames, frameTicks, loop));
+                        Val.of(str(m, "tint", "#FFFFFF"), 2, 0xFFFFFF, false), c, frames, tintFrames, frameTicks, loop, effect));
                 }
                 case "text" -> {
                     int[] tintFrames = colorList(m, "tint-frames", "color-frames");
@@ -1279,11 +1603,14 @@ public final class YamlMenu {
                     if (maxLines < 0) throw new IllegalArgumentException("Text max-lines must be >= 0: " + maxLines);
                     boolean shadowExplicit = m.containsKey("shadow") && m.get("shadow") != null;
                     int typewriterChars = parseTypewriterChars(m.get("typewriter"));
+                    String customFont = str(m, "font", null);
+                    String elId = str(m, "id", null);
+                    ShaderEffect effect = ShaderEffect.parse(str(m, "effect", null));
                     elems.add(new TextEl(Val.of(str(m, "text", ""), 0, 0, false), xVal, y,
                         Val.of(str(m, "color", "#F4F6FA"), 2, 0xF4F6FA, false), PixelCanvas.Align.valueOf(str(m, "align", "left").toUpperCase(Locale.ROOT)),
                         micro, Val.of(str(m, "bold", "false"), 3, 0, false), Val.of(str(m, "shadow", "true"), 3, 0, true),
                         num(m, "max-width", 0), c, tintFrames, frameTicks, loop,
-                        bool(m, "wrap", false), lineHeight, maxLines, shadowExplicit, large, typewriterChars));
+                        bool(m, "wrap", false), lineHeight, maxLines, shadowExplicit, large, typewriterChars, customFont, elId, effect));
                 }
                 case "bar" -> {
                     if (m.get("width") != null) {
@@ -1308,7 +1635,9 @@ public final class YamlMenu {
                         Val.of(str(m, "tint", "#FFFFFF"), 2, 0xFFFFFF, false), c));
                 }
                 case "hitbox" -> { int hw = num(m, "width", 0), hh = num(m, "height", 0); if (hw < 0 || hh < 0) throw new IllegalArgumentException("Invalid hitbox: " + hw + "x" + hh);
-                    Val action = Val.of(str(m, "action", "noop"), 0, 0, false);
+                    String compiledHitAction = ActionRules.compileOnClick(m.get("on-click"), str(m, "action", "noop"),
+                        "hit_" + str(m, "x", "0") + "_" + str(m, "y", "0"));
+                    Val action = Val.of(compiledHitAction, 0, 0, false);
                     if (!action.dyn() && action.raw().length() >= 9 && action.raw().regionMatches(true, 0, "open_url:", 0, 9)) {
                         PixelCanvas.validateHttpUrl(action.raw().substring(9));
                     }
@@ -1349,6 +1678,8 @@ public final class YamlMenu {
                             items = Val.of(String.valueOf(itemsRaw), 0, 0, false);
                         }
                     }
+                    String sourceRaw = str(m, "source", null);
+                    Val source = (sourceRaw == null || sourceRaw.isBlank()) ? null : Val.of(sourceRaw.trim(), 0, 0, false);
                     Val count = Val.of(str(m, "count", "0"), 1, 0, false);
                     String as = str(m, "as", "item");
                     if (as == null || as.isBlank()) as = "item";
@@ -1373,7 +1704,7 @@ public final class YamlMenu {
                         throw new IllegalArgumentException("repeat elements must be a list");
                     }
                     List<Element> childEls = parseElements(childMaps, mh, depth + 1);
-                    elems.add(new RepeatEl(items, count, as, indexAs, columns, dx, dy, offsetX, offsetY,
+                    elems.add(new RepeatEl(items, source, count, as, indexAs, columns, dx, dy, offsetX, offsetY,
                         offset, limit, c, childEls));
                 }
                 case "box" -> elems.add(new WidgetEl(ThemedBoxWidget.parse(m, mh)));
@@ -1407,12 +1738,27 @@ public final class YamlMenu {
                 case "toast" -> elems.add(new WidgetEl(ToastWidget.parse(m, mh)));
                 case "item_slot" -> elems.add(new WidgetEl(ItemSlotWidget.parseSlot(m, mh)));
                 case "item_grid" -> {
-                    for (ItemSlotWidget slot : ItemSlotWidget.parseGrid(m, mh)) elems.add(new WidgetEl(slot));
+                    for (Widget w : ItemSlotWidget.parseGridWidgets(m, mh)) elems.add(new WidgetEl(w));
                 }
+                case "scroll_list" -> elems.add(new WidgetEl(ScrollListWidget.parse(m, mh)));
+                case "radial_ring" -> elems.add(new WidgetEl(RadialRingWidget.parse(m, mh)));
+                case "sparkline" -> elems.add(new WidgetEl(SparklineWidget.parse(m, mh)));
+                case "radar_chart" -> elems.add(new WidgetEl(RadarChartWidget.parse(m, mh)));
+                case "map_view" -> elems.add(new WidgetEl(MapViewWidget.parse(m, mh)));
             }
             if (enterDelay > 0) {
                 for (int k = beforeCount; k < elems.size(); k++) {
                     elems.set(k, new DelayedEl(enterDelay, elems.get(k)));
+                }
+            }
+            String elementId = str(m, "id", null);
+            String elType = str(m, "type", "sprite").toLowerCase(Locale.ROOT);
+            boolean wrapId = elementId != null && !elementId.isBlank()
+                && !((elType.equals("nine_slice") || elType.equals("nineslice"))
+                    && m.get("sprite") == null && m.get("nine-slice") == null && m.get("nine_slice") == null);
+            if (wrapId) {
+                for (int k = beforeCount; k < elems.size(); k++) {
+                    elems.set(k, new IdentifiedEl(elementId.trim(), elems.get(k)));
                 }
             }
         }
@@ -1433,7 +1779,9 @@ public final class YamlMenu {
     private static int maxEnterFrameTick(Element[] elements, int inheritedDelay) {
         int max = 0;
         for (Element el : elements) {
-            if (el instanceof DelayedEl d) {
+            if (el instanceof IdentifiedEl idEl) {
+                max = Math.max(max, maxEnterFrameTick(new Element[]{idEl.inner()}, inheritedDelay));
+            } else if (el instanceof DelayedEl d) {
                 int combined = inheritedDelay + d.enterDelay();
                 max = Math.max(max, combined);
                 max = Math.max(max, maxEnterFrameTick(new Element[]{d.inner()}, combined));
@@ -1453,7 +1801,8 @@ public final class YamlMenu {
     private static int minAnimatedFrameTicks(Element[] elements) {
         int min = Integer.MAX_VALUE;
         for (Element el : elements) {
-            if (el instanceof DelayedEl d) min = Math.min(min, minAnimatedFrameTicks(new Element[]{d.inner()}));
+            if (el instanceof IdentifiedEl idEl) min = Math.min(min, minAnimatedFrameTicks(new Element[]{idEl.inner()}));
+            else if (el instanceof DelayedEl d) min = Math.min(min, minAnimatedFrameTicks(new Element[]{d.inner()}));
             else if (el instanceof SpriteEl s && s.animated()) min = Math.min(min, s.frameTicks());
             else if (el instanceof TextEl t && t.animated()) min = Math.min(min, t.frameTicks());
             else if (el instanceof RepeatEl r) min = Math.min(min, minAnimatedFrameTicks(r.elements().toArray(Element[]::new)));
@@ -1476,16 +1825,17 @@ public final class YamlMenu {
                     int width = num(m, "width", 200);
                     if (width < 1 || width > 1024) throw new IllegalArgumentException("TextInput width must be in [1,1024]: " + width);
                     Val initial = Val.of(str(m, "initial", ""), 0, 0, false);
-                    int maxLength = num(m, "max-length", 32);
+                    int maxLength = m.containsKey("max-length") ? num(m, "max-length", 32) : num(m, "max_length", 32);
                     if (maxLength < 1) throw new IllegalArgumentException("TextInput maxLength must be >= 1: " + maxLength);
-                    boolean labelVisible = bool(m, "label-visible", true);
+                    boolean labelVisible = m.containsKey("label-visible")
+                        ? bool(m, "label-visible", true) : bool(m, "label_visible", true);
                     Integer multilineMaxLines = null, multilineHeight = null;
                     if (m.containsKey("multiline")) {
                         Object mv = m.get("multiline");
                         if (mv instanceof Boolean b) {
                             if (b) multilineHeight = 64;
                         } else if (mv instanceof Map<?, ?> mm) {
-                            multilineMaxLines = optInt(mm, "max-lines");
+                            multilineMaxLines = mm.containsKey("max-lines") ? optInt(mm, "max-lines") : optInt(mm, "max_lines");
                             multilineHeight = optInt(mm, "height");
                         } else if (mv != null && Boolean.parseBoolean(String.valueOf(mv).trim())) {
                             multilineHeight = 64;
@@ -1517,22 +1867,25 @@ public final class YamlMenu {
                         throw new IllegalArgumentException("NumberRangeInput step must be finite and > 0: " + step);
                     }
                     Val initial = m.get("initial") == null ? null : Val.of(str(m, "initial", ""), 0, 0, false);
-                    String labelFormat = str(m, "label-format", "options.generic_value");
+                    String labelFormat = m.containsKey("label-format")
+                        ? str(m, "label-format", "options.generic_value")
+                        : str(m, "label_format", "options.generic_value");
                     if (labelFormat == null || labelFormat.isBlank()) labelFormat = "options.generic_value";
                     defs.add(new RangeInputDef(key, label, width, start, end, step, initial, labelFormat, when));
                 }
                 case "boolean", "toggle" -> {
                     Val label = Val.of(str(m, "label", key), 0, 0, false);
                     Val initial = Val.of(str(m, "initial", "false"), 3, 0, false);
-                    String onTrue = str(m, "on-true", "true");
-                    String onFalse = str(m, "on-false", "false");
+                    String onTrue = m.containsKey("on-true") ? str(m, "on-true", "true") : str(m, "on_true", "true");
+                    String onFalse = m.containsKey("on-false") ? str(m, "on-false", "false") : str(m, "on_false", "false");
                     defs.add(new BoolInputDef(key, label, initial, onTrue, onFalse, when));
                 }
                 case "select", "option", "single_option" -> {
                     Val label = Val.of(str(m, "label", key), 0, 0, false);
                     int width = num(m, "width", 200);
                     if (width < 1 || width > 1024) throw new IllegalArgumentException("SingleOptionInput width must be in [1,1024]: " + width);
-                    boolean labelVisible = bool(m, "label-visible", true);
+                    boolean labelVisible = m.containsKey("label-visible")
+                        ? bool(m, "label-visible", true) : bool(m, "label_visible", true);
                     Object optsRaw = m.get("options");
                     if (!(optsRaw instanceof List<?> optsList) || optsList.isEmpty()) {
                         throw new IllegalArgumentException("Select input '" + key + "' requires a non-empty 'options' list");
@@ -1579,11 +1932,19 @@ public final class YamlMenu {
         List<ItemBodyDef> defs = new ArrayList<>();
         for (Map<?, ?> m : cfg.getMapList("items")) {
             String rawMaterial = str(m, "material", null);
+            if (rawMaterial == null || rawMaterial.isBlank()) rawMaterial = str(m, "item", null);
             if (rawMaterial == null || rawMaterial.isBlank()) {
                 throw new IllegalArgumentException("Item body requires a non-blank 'material'");
             }
-            Material material = Material.matchMaterial(rawMaterial.trim());
-            if (material == null) throw new IllegalArgumentException("Unknown item material: " + rawMaterial);
+            String customSpec = null;
+            Material material;
+            if (CustomItemBridge.isCustomSpec(rawMaterial)) {
+                customSpec = rawMaterial.trim();
+                material = Material.PAPER;
+            } else {
+                material = Material.matchMaterial(rawMaterial.trim());
+                if (material == null) throw new IllegalArgumentException("Unknown item material: " + rawMaterial);
+            }
             int amount = num(m, "amount", 1);
             if (amount < 1) throw new IllegalArgumentException("Item body amount must be >= 1: " + amount);
             Val name = m.get("name") == null ? null : Val.of(str(m, "name", ""), 0, 0, false);
@@ -1599,17 +1960,22 @@ public final class YamlMenu {
                 lore = List.copyOf(lines);
             }
             Val description = m.get("description") == null ? null : Val.of(str(m, "description", ""), 0, 0, false);
-            int descriptionWidth = num(m, "description-width", 200);
+            int descriptionWidth = m.containsKey("description-width")
+                ? num(m, "description-width", 200) : num(m, "description_width", 200);
             if (descriptionWidth < 1 || descriptionWidth > 1024) {
                 throw new IllegalArgumentException("ItemBodySpec descriptionWidth must be in [1,1024]: " + descriptionWidth);
             }
-            boolean showTooltip = bool(m, "show-tooltip", true);
-            boolean showDecorations = bool(m, "show-decorations", true);
+            boolean showTooltip = m.containsKey("show-tooltip")
+                ? bool(m, "show-tooltip", true) : bool(m, "show_tooltip", true);
+            boolean showDecorations = m.containsKey("show-decorations")
+                ? bool(m, "show-decorations", true)
+                : (m.containsKey("show_decorations")
+                    ? bool(m, "show_decorations", true) : bool(m, "show_decoration", true));
             int width = num(m, "width", 16), height = num(m, "height", 16);
             if (width < 1 || width > 256) throw new IllegalArgumentException("ItemBodySpec width must be in [1,256]: " + width);
             if (height < 1 || height > 256) throw new IllegalArgumentException("ItemBodySpec height must be in [1,256]: " + height);
             Condition when = Condition.parse(str(m, "when", null));
-            defs.add(new ItemBodyDef(material, amount, name, lore, description, descriptionWidth,
+            defs.add(new ItemBodyDef(material, customSpec, amount, name, lore, description, descriptionWidth,
                 showTooltip, showDecorations, width, height, when));
         }
         return defs;
@@ -1621,9 +1987,14 @@ public final class YamlMenu {
             Val label = Val.of(str(m, "label", "Submit"), 0, 0, false);
             int width = num(m, "width", 150);
             if (width < 1 || width > 1024) throw new IllegalArgumentException("DialogButtonSpec width must be in [1,1024]: " + width);
-            Val action = Val.of(str(m, "action", "submit"), 0, 0, false);
+            String compiledBtnAction = ActionRules.compileOnClick(m.get("on-click"), str(m, "action", "submit"),
+                section + "_" + defs.size());
+            Val action = Val.of(compiledBtnAction, 0, 0, false);
             if (!action.dyn() && action.raw().trim().isEmpty()) {
                 throw new IllegalArgumentException("DialogButtonSpec actionId must not be null or blank");
+            }
+            if (!action.dyn() && action.raw().length() >= 9 && action.raw().regionMatches(true, 0, "open_url:", 0, 9)) {
+                PixelCanvas.validateHttpUrl(action.raw().substring(9));
             }
             Val tooltip = m.get("tooltip") == null ? null : Val.of(str(m, "tooltip", ""), 0, 0, false);
             Condition when = Condition.parse(str(m, "when", null));
@@ -1632,10 +2003,24 @@ public final class YamlMenu {
         return List.copyOf(defs);
     }
 
-    private static Object resolveDialogField(ConfigurationSection sec, ConfigurationSection fallback, String key) {
-        if (sec != null && sec.contains(key)) return sec.get(key);
-        if (fallback != null && fallback.contains(key)) return fallback.get(key);
+    private static Object resolveDialogField(ConfigurationSection sec, ConfigurationSection fallback, String... keys) {
+        for (String key : keys) {
+            if (sec != null && sec.contains(key)) return sec.get(key);
+        }
+        for (String key : keys) {
+            if (fallback != null && fallback.contains(key)) return fallback.get(key);
+        }
         return null;
+    }
+
+    private static boolean parseDialogBool(Object raw, boolean def) {
+        if (raw == null) return def;
+        if (raw instanceof Boolean b) return b;
+        String s = String.valueOf(raw).trim().toLowerCase(Locale.ROOT);
+        if (s.isEmpty()) return def;
+        if ("true".equals(s) || "yes".equals(s) || "1".equals(s)) return true;
+        if ("false".equals(s) || "no".equals(s) || "0".equals(s)) return false;
+        return def;
     }
 
     private static String normalizeDialogType(Object raw) {
@@ -1704,32 +2089,42 @@ public final class YamlMenu {
     }
 
     private static DialogTypeDef parseDialogTypeDef(ConfigurationSection sec, ConfigurationSection fallback) {
-        String type = normalizeDialogType(resolveDialogField(sec, fallback, "dialog-type"));
+        String type = normalizeDialogType(resolveDialogField(sec, fallback, "dialog-type", "dialog_type"));
         boolean columnsAlias = "multi_action".equals(type) || "dialog_list".equals(type) || "server_links".equals(type);
         Object titleRaw = resolveDialogField(sec, fallback, "title");
         Val title = titleRaw == null ? null : Val.of(String.valueOf(titleRaw), 0, 0, false);
-        Object externalTitleRaw = resolveDialogField(sec, fallback, "external-title");
+        Object externalTitleRaw = resolveDialogField(sec, fallback, "external-title", "external_title");
         Val externalTitle = externalTitleRaw == null ? null : Val.of(String.valueOf(externalTitleRaw), 0, 0, false);
         int defaultColumns = "dialog_list".equals(type) || "server_links".equals(type) ? 2 : 0;
-        Object columnsRaw = resolveDialogField(sec, fallback, "submit-columns");
+        Object columnsRaw = resolveDialogField(sec, fallback, "submit-columns", "submit_columns");
         if (columnsRaw == null && columnsAlias) columnsRaw = resolveDialogField(sec, fallback, "columns");
         int submitColumns = columnsRaw == null ? defaultColumns : parseDialogInt(columnsRaw, defaultColumns, "submit-columns");
         if (submitColumns < 0) throw new IllegalArgumentException("Invalid submit-columns: " + submitColumns);
-        Object exitLabelRaw = resolveDialogField(sec, fallback, "exit-label");
+        Object exitLabelRaw = resolveDialogField(sec, fallback, "exit-label", "exit_label");
         Val exitLabel = exitLabelRaw == null ? null : Val.of(String.valueOf(exitLabelRaw), 0, 0, false);
-        int exitWidth = parseDialogInt(resolveDialogField(sec, fallback, "exit-width"), 90, "exit-width");
-        int buttonWidth = parseDialogInt(resolveDialogField(sec, fallback, "button-width"), 150, "button-width");
-        Object yesRaw = resolveDialogField(sec, fallback, "yes");
-        if (yesRaw == null) yesRaw = resolveDialogField(sec, fallback, "true");
-        if (yesRaw == null) yesRaw = resolveDialogField(sec, fallback, "confirm");
-        Object noRaw = resolveDialogField(sec, fallback, "no");
-        if (noRaw == null) noRaw = resolveDialogField(sec, fallback, "false");
-        if (noRaw == null) noRaw = resolveDialogField(sec, fallback, "cancel");
+        int exitWidth = parseDialogInt(resolveDialogField(sec, fallback, "exit-width", "exit_width"), 90, "exit-width");
+        int buttonWidth = parseDialogInt(resolveDialogField(sec, fallback, "button-width", "button_width"), 150, "button-width");
+        Object yesRaw = resolveDialogField(sec, fallback, "yes", "true", "confirm");
+        Object noRaw = resolveDialogField(sec, fallback, "no", "false", "cancel");
         ButtonDef yes = parseDialogButton(yesRaw, "Yes");
         ButtonDef no = parseDialogButton(noRaw, "No");
         List<String> dialogs = parseDialogIds(resolveDialogField(sec, fallback, "dialogs"));
+        boolean canCloseWithEscape = parseDialogBool(
+            resolveDialogField(sec, fallback, "can-close-with-escape", "can_close_with_escape"), true);
+        boolean pause = parseDialogBool(resolveDialogField(sec, fallback, "pause"), false);
+        Object afterRaw = resolveDialogField(sec, fallback, "after-action", "after_action");
+        DialogAfterAction afterAction;
+        if (afterRaw == null) {
+            afterAction = pause ? DialogAfterAction.CLOSE : DialogAfterAction.NONE;
+        } else {
+            afterAction = DialogAfterAction.parse(String.valueOf(afterRaw));
+            if (pause && afterAction == DialogAfterAction.NONE) {
+                throw new IllegalArgumentException(
+                    "Dialog cannot combine pause: true with after-action: none (Minecraft client forbids it)");
+            }
+        }
         return new DialogTypeDef(type, title, externalTitle, submitColumns, exitLabel, exitWidth,
-            yes, no, dialogs, buttonWidth);
+            yes, no, dialogs, buttonWidth, canCloseWithEscape, pause, afterAction);
     }
 
     private static int parseInlineDisplayHeight(Map<?, ?> m, int baseHeight) {
@@ -2112,6 +2507,7 @@ public final class YamlMenu {
             case PlayerHeadEl ignored -> {}
             case AtlasSpriteEl ignored -> {}
             case RepeatEl r -> contributeRepeat(atlas, r, baseOffsetX, baseOffsetY, planWidth, planHeight);
+            case IdentifiedEl idEl -> contributeElement(atlas, idEl.inner(), baseOffsetX, baseOffsetY, planWidth, planHeight);
             case DelayedEl d -> contributeElement(atlas, d.inner(), baseOffsetX, baseOffsetY, planWidth, planHeight);
             case WidgetEl we -> we.widget().contributeToAtlas(atlas, baseOffsetX, baseOffsetY, planWidth, planHeight,
                 new Widget.ChildHost() {
@@ -2252,6 +2648,7 @@ public final class YamlMenu {
     /** Zero-copy state overlay injecting the resolved {@code viewport} and menu-theme defaults during YAML rendering. */
     private static final class ViewportStateOverlay extends AbstractMap<String, Object> {
         private final Map<String, Object> delegate;
+        private Map<String, Object> localExtras;
         private final String viewport;
         private final String themeId;
         private final ThemePalette themeOverride;
@@ -2267,7 +2664,17 @@ public final class YamlMenu {
             this.themeOverride = themeOverride;
         }
 
+        @Override public Object put(String key, Object value) {
+            if (delegate != null) {
+                try { return delegate.put(key, value); }
+                catch (UnsupportedOperationException ignored) {}
+            }
+            if (localExtras == null) localExtras = new LinkedHashMap<>();
+            return localExtras.put(key, value);
+        }
+
         @Override public Object get(Object key) {
+            if (localExtras != null && localExtras.containsKey(key)) return localExtras.get(key);
             if ("viewport".equals(key)) return viewport;
             if (ThemePalette.STATE_KEY.equals(key) && themeOverride != null) return themeOverride;
             if ("theme".equals(key) && themeId != null) {
@@ -2278,6 +2685,7 @@ public final class YamlMenu {
         }
 
         @Override public boolean containsKey(Object key) {
+            if (localExtras != null && localExtras.containsKey(key)) return true;
             if ("viewport".equals(key)) return true;
             if (ThemePalette.STATE_KEY.equals(key) && themeOverride != null) return true;
             if ("theme".equals(key) && themeId != null && (delegate == null || !delegate.containsKey("theme"))) return true;
@@ -2409,6 +2817,7 @@ public final class YamlMenu {
                     int tint = s.tintFrames().length > 0
                         ? DialogAnimations.cycleColor(s.tintFrames(), tick, s.frameTicks(), s.loop())
                         : s.tint().asCol(state);
+                    tint = ShaderEffect.encode(tint, s.effect());
                     target.drawSprite(sp, s.x().asInt(state), sy, tint);
                 }
             }
@@ -2454,18 +2863,61 @@ public final class YamlMenu {
             }
             case TextEl t -> {
                 String txt = applyPapi(t.text().asStr(state), player);
-                if (t.typewriterChars() > 0) txt = DialogAnimations.typewriter(txt, tick, 0, t.typewriterChars());
+                if (t.id() != null && state != null) {
+                    Object visOv = state.get(ELEMENT_OVERRIDE_PREFIX + t.id() + ".visible");
+                    if (isExplicitlyFalse(visOv)) return;
+                    Object textOv = state.get(ELEMENT_OVERRIDE_PREFIX + t.id() + ".text");
+                    if (textOv != null) txt = applyPapi(resolve(String.valueOf(textOv), state), player);
+                }
                 if (txt.isEmpty()) return;
                 int ty = t.y().asInt(state);
                 if (!yInBounds(root, target, ty)) return;
                 boolean bold = t.bold().asBool(state);
+                if (t.id() != null && state != null) {
+                    int measuredW = t.micro() ? DialogFonts.measureMicro(txt)
+                        : (t.large() ? DialogFonts.measureLarge(txt, bold) : DialogFonts.measure(txt, bold));
+                    try { state.put("text_width:" + t.id(), measuredW); } catch (UnsupportedOperationException ignored) {}
+                }
+                ThemePalette activeTheme = ThemePalette.fromState(state);
                 boolean shadow = t.shadowExplicit()
                     ? t.shadow().asBool(state)
-                    : ThemePalette.fromState(state).textShadow();
+                    : activeTheme.textShadow();
                 int color = t.tintFrames().length > 0
                     ? DialogAnimations.cycleColor(t.tintFrames(), tick, t.frameTicks(), t.loop())
                     : t.color().asCol(state);
+                if (t.id() != null && state != null) {
+                    Object colorOv = state.get(ELEMENT_OVERRIDE_PREFIX + t.id() + ".color");
+                    if (colorOv != null) {
+                        String rawCol = String.valueOf(colorOv).trim();
+                        if (!rawCol.isEmpty()) color = Val.of(rawCol, 2, color, false).asCol(state);
+                    }
+                }
+                color = ShaderEffect.encode(color, t.effect());
                 int tx = t.x().asInt(state);
+                if (RichText.hasMarkup(txt)) {
+                    List<RichText.Span> spans = RichText.parse(txt, color, bold, activeTheme);
+                    if (t.typewriterChars() > 0) {
+                        if (tick < 0) return;
+                        long visible = (tick + 1L) * Math.max(1, t.typewriterChars());
+                        spans = RichText.sliceVisibleChars(spans, (int) Math.min(Integer.MAX_VALUE, visible));
+                    }
+                    if (spans.isEmpty()) return;
+                    if (t.wrap() && t.maxW() > 0) {
+                        int maxLines = t.maxLines() > 0 ? t.maxLines() : Integer.MAX_VALUE;
+                        target.drawWrappedRichText(spans, tx, ty, t.maxW(), t.lineHeight(), maxLines,
+                            t.micro(), shadow, t.large(), t.align());
+                    } else {
+                        if (t.maxW() > 0) {
+                            spans = RichText.truncate(spans, t.maxW(), color, bold, t.micro(), t.large());
+                        }
+                        if (!spans.isEmpty()) {
+                            target.drawRichSpans(spans, tx, ty, t.micro(), shadow, t.large(), t.align());
+                        }
+                    }
+                    return;
+                }
+                if (t.typewriterChars() > 0) txt = DialogAnimations.typewriter(txt, tick, 0, t.typewriterChars());
+                if (txt.isEmpty()) return;
                 if (t.wrap() && t.maxW() > 0) {
                     int maxLines = t.maxLines() > 0 ? t.maxLines() : Integer.MAX_VALUE;
                     if (t.micro()) target.drawWrappedMicro(txt, tx, ty, t.maxW(), t.lineHeight(), maxLines, color, shadow, t.align());
@@ -2477,6 +2929,7 @@ public final class YamlMenu {
                         : (t.large() ? DialogFonts.truncateLarge(txt, t.maxW(), bold) : DialogFonts.truncate(txt, t.maxW(), bold));
                     if (t.micro()) target.drawMicro(txt, tx, ty, color, shadow, t.align());
                     else if (t.large()) target.drawLargeText(txt, tx, ty, color, bold, shadow, t.align());
+                    else if (t.customFont() != null) target.drawCustomFontText(txt, t.customFont(), tx, ty, color, bold, shadow, t.align());
                     else target.drawText(txt, tx, ty, color, bold, shadow, t.align());
                 }
             }
@@ -2508,6 +2961,12 @@ public final class YamlMenu {
                 else target.drawAtlasSprite(spriteKey, ax, ay);
             }
             case RepeatEl r -> renderRepeat(root, target, atlas, state, player, tick, r, renderHost);
+            case IdentifiedEl idEl -> {
+                if (state != null && isExplicitlyFalse(state.get(ELEMENT_OVERRIDE_PREFIX + idEl.id() + ".visible"))) {
+                    return;
+                }
+                renderElement(root, target, atlas, state, player, tick, idEl.inner(), renderHost);
+            }
             case DelayedEl d -> {
                 if (DialogAnimations.isEntered(tick, d.enterDelay())) {
                     renderElement(root, target, atlas, state, player, tick - d.enterDelay(), d.inner(), renderHost);
@@ -2532,7 +2991,12 @@ public final class YamlMenu {
         int columns = Math.max(1, r.columns());
         List<Object> items = null;
         int total;
-        if (r.items() != null && r.items().raw() != null && !r.items().raw().isEmpty()) {
+        if (r.source() != null && r.source().raw() != null && !r.source().raw().isBlank()) {
+            String srcSpec = applyPapi(r.source().asStr(safeState), player).trim();
+            List<Map<String, Object>> rows = DataSourceProvider.resolveFromState(safeState, player, srcSpec);
+            items = new ArrayList<>(rows);
+            total = items.size();
+        } else if (r.items() != null && r.items().raw() != null && !r.items().raw().isEmpty()) {
             items = resolveRepeatItems(r.items(), safeState, player);
             total = items.size();
         } else {
@@ -2606,7 +3070,7 @@ public final class YamlMenu {
             int cl = expr.indexOf('}', o + 1);
             if (cl < 0) { sb.append(expr, o, expr.length()); break; }
             String key = expr.substring(o + 1, cl);
-            Object v = st == null ? null : st.get(key);
+            Object v = lookupStateOrLang(st, key);
             if (v != null) sb.append(v);
             else if (key.startsWith("input.")) sb.append(expr, o, cl + 1);
             i = cl + 1;
@@ -2614,11 +3078,20 @@ public final class YamlMenu {
         return sb.toString();
     }
 
+    private static Object lookupStateOrLang(Map<String, Object> st, String key) {
+        if (st == null || key == null) return null;
+        Object v = st.get(key);
+        if (v != null) return v;
+        if (key.startsWith("lang.")) return LangRegistry.resolveFromState(st, key);
+        return null;
+    }
+
     public static String resolve(String expr, Map<String, Object> st) {
         if (expr == null || st == null || expr.indexOf('{') < 0) return expr == null ? "" : expr;
+        if (expr.contains("{=")) return ExpressionEngine.resolveTemplate(expr, st);
         int len = expr.length();
         if (len > 2 && expr.charAt(0) == '{' && expr.indexOf('}', 1) == len - 1 && expr.indexOf('{', 1) < 0) {
-            Object v = st.get(expr.substring(1, len - 1));
+            Object v = lookupStateOrLang(st, expr.substring(1, len - 1));
             return v == null ? "" : String.valueOf(v);
         }
         StringBuilder sb = new StringBuilder(len + 16);
@@ -2628,7 +3101,7 @@ public final class YamlMenu {
             sb.append(expr, i, o);
             int cl = expr.indexOf('}', o + 1);
             if (cl < 0) { sb.append(expr, o, expr.length()); break; }
-            Object v = st.get(expr.substring(o + 1, cl));
+            Object v = lookupStateOrLang(st, expr.substring(o + 1, cl));
             if (v != null) sb.append(v);
             i = cl + 1;
         }
@@ -2647,6 +3120,13 @@ public final class YamlMenu {
             long v = Long.parseLong(s, start, end, 16);
             return (int) (alpha ? ((end - start) <= 6 ? (0xFF000000L | (v & 0xFFFFFFL)) : v) : (v & 0xFFFFFFL));
         } catch (NumberFormatException ex) { return def; }
+    }
+
+    public static boolean isExplicitlyFalse(Object value) {
+        if (value == null) return false;
+        if (value instanceof Boolean b) return !b;
+        String s = String.valueOf(value).trim();
+        return "false".equalsIgnoreCase(s) || "0".equals(s) || "no".equalsIgnoreCase(s) || "off".equalsIgnoreCase(s);
     }
 
     private static String str(Map<?, ?> m, String k, String def) { Object v = m.get(k); return v == null ? def : String.valueOf(v); }

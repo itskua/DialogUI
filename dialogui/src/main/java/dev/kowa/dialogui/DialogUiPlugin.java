@@ -5,17 +5,34 @@ import dev.kowa.dialogui.api.DialogPackStatusEvent;
 import dev.kowa.dialogui.api.DialogViewport;
 import dev.kowa.dialogui.api.ThemePalette;
 import dev.kowa.dialogui.canvas.PixelCanvas;
+import dev.kowa.dialogui.dev.LiveDevBridge;
+import dev.kowa.dialogui.dev.MenuFileWatcher;
+import dev.kowa.dialogui.menu.DeluxeMenusImporter;
+import dev.kowa.dialogui.menu.MenuValidator;
+import dev.kowa.dialogui.menu.YamlMenu;
+import dev.kowa.dialogui.platform.JoinGateManager;
+import io.papermc.paper.connection.PlayerConfigurationConnection;
 import io.papermc.paper.connection.PlayerGameConnection;
 import io.papermc.paper.dialog.DialogResponseView;
+import io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
 import net.kyori.adventure.nbt.api.BinaryTagHolder;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.*;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.*;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.permissions.Permission;
+import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -25,6 +42,9 @@ import java.util.*;
 public final class DialogUiPlugin extends JavaPlugin implements Listener {
 
     private DialogEngine engine;
+    private JoinGateManager joinGate;
+    private LiveDevBridge devBridge;
+    private MenuFileWatcher fileWatcher;
     private java.util.function.Supplier<? extends Collection<? extends Player>> onlinePlayersSupplier = () -> Bukkit.getOnlinePlayers();
 
     private DialogEngine engineForCommands() {
@@ -42,23 +62,130 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
         saveDefaultConfig();
         engine = new DialogEngine(this);
         engine.initAndAttachHost();
+        joinGate = new JoinGateManager(getDataFolder().toPath(), getLogger());
+        joinGate.reload(getConfig().getConfigurationSection("join-gate"));
         DialogUI.bind(engine);
         Bukkit.getServicesManager().register(DialogEngine.class, engine, this, ServicePriority.Normal);
+        registerPaperPluginCommandsAndPermissions();
+        try { getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord"); } catch (Throwable ignored) {}
         Bukkit.getPluginManager().registerEvents(this, this);
+        if (getConfig().getBoolean("dev.watch-files", false)) {
+            startFileWatcher();
+        }
         Bukkit.getScheduler().runTask(this, engine::finalizeStartup);
+    }
+
+    private boolean startFileWatcher() {
+        long debounce = getConfig().getLong("dev.watch-debounce-ms", MenuFileWatcher.DEFAULT_DEBOUNCE_MS);
+        if (fileWatcher == null) fileWatcher = new MenuFileWatcher(this, engine, debounce);
+        try {
+            boolean started = fileWatcher.start();
+            if (started) getLogger().info("[DialogUI Dev] Live file watcher active (debounce=" + fileWatcher.debounceMs() + "ms).");
+            return started;
+        } catch (Exception ex) {
+            getLogger().warning("[DialogUI Dev] Failed to start file watcher: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    private void stopFileWatcher() {
+        if (fileWatcher != null) fileWatcher.stop();
+    }
+
+    private void registerPaperPluginCommandsAndPermissions() {
+        try {
+            if (Bukkit.getPluginManager().getPermission("dialogui.use") == null) {
+                Bukkit.getPluginManager().addPermission(new Permission("dialogui.use",
+                    "Allows opening DialogUI menus and requesting the UI resource pack", PermissionDefault.TRUE));
+            }
+            if (Bukkit.getPluginManager().getPermission("dialogui.admin") == null) {
+                Bukkit.getPluginManager().addPermission(new Permission("dialogui.admin",
+                    "Allows reloading DialogUI, opening menus for other players, and inspecting perf stats", PermissionDefault.OP));
+            }
+        } catch (Throwable ignored) {}
+        try {
+            if (getCommand("dialogui") == null) {
+                CommandMap map = Bukkit.getCommandMap();
+                Command cmd = new Command("dialogui",
+                    "Manage DialogUI menus, resource packs, viewport layout, and performance metrics",
+                    "/dialogui <open|view|theme|debug|validate|list|reload|pack|perf>",
+                    List.of("dui")) {
+                    @Override
+                    public boolean execute(CommandSender sender, String label, String[] args) {
+                        if (!sender.hasPermission("dialogui.use")) {
+                            sender.sendMessage(Component.text("No permission (dialogui.use).", NamedTextColor.RED));
+                            return true;
+                        }
+                        return DialogUiPlugin.this.onCommand(sender, this, label, args);
+                    }
+
+                    @Override
+                    public List<String> tabComplete(CommandSender sender, String alias, String[] args) {
+                        if (!sender.hasPermission("dialogui.use")) return List.of();
+                        return DialogUiPlugin.this.onTabComplete(sender, this, alias, args);
+                    }
+                };
+                cmd.setPermission("dialogui.use");
+                map.register("dialogui", cmd);
+            }
+        } catch (Throwable ignored) {}
     }
 
     @Override
     public void onDisable() {
+        stopFileWatcher();
+        if (devBridge != null) devBridge.stop();
         if (engine != null) engine.shutdown();
         DialogUI.bind(null);
     }
 
+    /** Returns {@code true} when {@code pack.send-when} is configured to {@code before_world}. */
+    public static boolean isBeforeWorldPackMode(org.bukkit.configuration.Configuration cfg) {
+        if (cfg == null) return false;
+        String mode = cfg.getString("pack.send-when", "after_join");
+        return mode != null && "before_world".equalsIgnoreCase(mode.trim());
+    }
+
+    /** Accessor for the pre-join configuration gate manager. */
+    public JoinGateManager joinGate() { return joinGate; }
+
+    /** Accessor for the live file watcher (may be null if never started). */
+    public MenuFileWatcher fileWatcher() { return fileWatcher; }
+
     @EventHandler
-    public void onCustomClick(PlayerCustomClickEvent e) {
-        if (!PixelCanvas.CLICK_ACTION_KEY.equals(e.getIdentifier()) || !(e.getCommonConnection() instanceof PlayerGameConnection conn)) return;
+    public void onConfigure(AsyncPlayerConnectionConfigureEvent e) {
         DialogEngine eng = engineForCommands();
         if (eng == null) return;
+        if (getConfig().getBoolean("pack.send-on-join", true) && isBeforeWorldPackMode(getConfig())
+                && eng.packHost() != null && !eng.packHost().sendsOnJoinExternally()) {
+            PlayerConfigurationConnection conn = e.getConnection();
+            if (conn != null) {
+                boolean ok = eng.sendPackBeforeWorld(conn.getAudience(), conn.getProfile().getId());
+                if (!ok) {
+                    conn.disconnect(Component.text("This server requires the DialogUI resource pack to join."));
+                    return;
+                }
+            }
+        }
+        JoinGateManager gate = joinGate;
+        if (gate != null) {
+            gate.handleConfigure(e, eng);
+        }
+    }
+
+    @EventHandler
+    public void onCustomClick(PlayerCustomClickEvent e) {
+        if (!PixelCanvas.CLICK_ACTION_KEY.equals(e.getIdentifier())) return;
+        DialogEngine eng = engineForCommands();
+        if (eng == null) return;
+        if (e.getCommonConnection() instanceof PlayerConfigurationConnection cfgConn) {
+            String act = eng.extractClickAction(e);
+            if (act != null && !act.isEmpty() && joinGate != null) {
+                joinGate.handleConfigurationClick(cfgConn, act, eng);
+            }
+            return;
+        }
+        if (!(e.getCommonConnection() instanceof PlayerGameConnection conn)) return;
         String act = eng.extractClickAction(e);
         if (act == null || act.isEmpty()) return;
         Player p = conn.getPlayer();
@@ -79,7 +206,147 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
     }
 
     @EventHandler public void onJoin(PlayerJoinEvent e) {
-        if (getConfig().getBoolean("pack.send-on-join", true) && engine.packHost() != null && !engine.packHost().sendsOnJoinExternally()) engine.sendPack(e.getPlayer());
+        if (getConfig().getBoolean("pack.send-on-join", true)
+                && !isBeforeWorldPackMode(getConfig())
+                && engine.packHost() != null
+                && !engine.packHost().sendsOnJoinExternally()) {
+            engine.sendPack(e.getPlayer());
+        }
+        fireJoinTriggers(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onPlayerInteract(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        Action action = e.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
+        ItemStack item = e.getItem();
+        if (item == null || item.getType().isAir()) return;
+        DialogEngine eng = engineForCommands();
+        if (eng == null) return;
+        YamlMenu match = findRightClickMenu(eng.yamlMenus(), e.getPlayer(), item);
+        if (match != null) {
+            e.setCancelled(true);
+            eng.open(e.getPlayer(), match.id());
+        }
+    }
+
+    private void fireJoinTriggers(Player player) {
+        DialogEngine eng = engineForCommands();
+        if (eng == null || player == null) return;
+        boolean firstJoin = !player.hasPlayedBefore();
+        YamlMenu chosen = findJoinTriggerMenu(eng.yamlMenus(), player, firstJoin);
+        if (chosen == null) return;
+        int delay = Math.max(1, chosen.triggers().onJoinDelayTicks());
+        String menuId = chosen.id();
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (player.isOnline()) {
+                try { eng.open(player, menuId); } catch (Throwable ignored) {}
+            }
+        }, delay);
+    }
+
+    /** Pure helper selecting the first matching join-trigger menu for a player (unit-testable). */
+    public static YamlMenu findJoinTriggerMenu(Collection<YamlMenu> menus, Player player, boolean firstJoin) {
+        if (menus == null) return null;
+        for (YamlMenu menu : menus) {
+            if (menu == null) continue;
+            YamlMenu.Triggers tr = menu.triggers();
+            if (tr == null) continue;
+            boolean matches = (firstJoin && tr.onFirstJoin()) || tr.onJoin();
+            if (!matches) continue;
+            if (menu.permission() != null && player != null && !player.hasPermission(menu.permission())) continue;
+            return menu;
+        }
+        return null;
+    }
+
+    /** Pure helper selecting the first matching right-click item trigger menu (unit-testable). */
+    public static YamlMenu findRightClickMenu(Collection<YamlMenu> menus, Player player, ItemStack item) {
+        if (menus == null || item == null) return null;
+        String itemDisplay = null;
+        try {
+            ItemMeta meta = item.getItemMeta();
+            if (meta != null && meta.hasDisplayName() && meta.displayName() != null) {
+                itemDisplay = PlainTextComponentSerializer.plainText().serialize(meta.displayName());
+            }
+        } catch (Throwable ignored) {}
+        for (YamlMenu menu : menus) {
+            if (menu == null) continue;
+            YamlMenu.Triggers tr = menu.triggers();
+            if (tr == null || tr.rightClickItems().isEmpty()) continue;
+            if (!tr.rightClickItems().contains(item.getType())) continue;
+            if (tr.rightClickName() != null && !tr.rightClickName().isBlank()) {
+                if (itemDisplay == null || !itemDisplay.toLowerCase(Locale.ROOT).contains(tr.rightClickName().toLowerCase(Locale.ROOT))) {
+                    continue;
+                }
+            }
+            if (menu.permission() != null && player != null && !player.hasPermission(menu.permission())) continue;
+            return menu;
+        }
+        return null;
+    }
+
+    @EventHandler
+    public void onSwapHandItems(PlayerSwapHandItemsEvent e) {
+        DialogEngine eng = engineForCommands();
+        if (eng == null) return;
+        String key = e.getPlayer().isSneaking() ? "shift_swap_hands" : "swap_hands";
+        YamlMenu match = findKeybindMenu(eng.yamlMenus(), e.getPlayer(), key);
+        if (match != null) {
+            e.setCancelled(true);
+            eng.open(e.getPlayer(), match.id());
+        }
+    }
+
+    @EventHandler
+    public void onDropItem(PlayerDropItemEvent e) {
+        DialogEngine eng = engineForCommands();
+        if (eng == null) return;
+        YamlMenu match = findKeybindMenu(eng.yamlMenus(), e.getPlayer(), "drop");
+        if (match != null) {
+            e.setCancelled(true);
+            eng.open(e.getPlayer(), match.id());
+        }
+    }
+
+    @EventHandler
+    public void onEntityDamage(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player player)) return;
+        DialogEngine eng = engineForCommands();
+        if (eng == null) return;
+        String activeId = eng.activeMenuId(player);
+        if (activeId == null) return;
+        YamlMenu active = eng.yamlMenu(activeId);
+        if (active != null && active.closeOnDamage()) {
+            eng.close(player);
+        }
+    }
+
+    @EventHandler
+    public void onPlayerDeath(PlayerDeathEvent e) {
+        DialogEngine eng = engineForCommands();
+        if (eng == null) return;
+        Player player = e.getEntity();
+        String activeId = eng.activeMenuId(player);
+        if (activeId == null) return;
+        YamlMenu active = eng.yamlMenu(activeId);
+        if (active != null && active.closeOnDeath()) {
+            eng.close(player);
+        }
+    }
+
+    /** Pure helper selecting the first matching keybind trigger menu ({@code swap_hands}, {@code shift_swap_hands}, {@code drop}). */
+    public static YamlMenu findKeybindMenu(Collection<YamlMenu> menus, Player player, String keybind) {
+        if (menus == null || keybind == null || keybind.isBlank()) return null;
+        String normalized = keybind.trim().toLowerCase(Locale.ROOT);
+        for (YamlMenu menu : menus) {
+            if (menu == null || menu.triggers() == null) continue;
+            if (!menu.triggers().keybinds().contains(normalized)) continue;
+            if (menu.permission() != null && player != null && !player.hasPermission(menu.permission())) continue;
+            return menu;
+        }
+        return null;
     }
 
     @EventHandler public void onQuit(PlayerQuitEvent e) { engine.handlePlayerQuit(e.getPlayer()); }
@@ -88,7 +355,7 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         DialogEngine eng = engineForCommands();
         if (eng == null) { sender.sendMessage(Component.text("[DialogUI] Engine is not initialized.", NamedTextColor.RED)); return true; }
-        if (args.length == 0) { sender.sendMessage(Component.text("Usage: /dialogui <open|view|theme|debug|list|reload|pack|perf>", NamedTextColor.GRAY)); return true; }
+        if (args.length == 0) { sender.sendMessage(Component.text("Usage: /dialogui <open|view|theme|debug|validate|list|reload|pack|perf>", NamedTextColor.GRAY)); return true; }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "view" -> {
                 if (args.length < 2) {
@@ -203,7 +470,10 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
                 .append(Component.text("Menus (" + eng.menuIds().size() + "): " + String.join(", ", eng.menuIds()), NamedTextColor.GRAY)));
             case "reload" -> {
                 if (!admin(sender)) return true;
-                long t0 = System.nanoTime(); eng.reloadAll(); DialogEngine.PackInfo info = eng.packInfo();
+                long t0 = System.nanoTime();
+                eng.reloadAll();
+                if (joinGate != null) joinGate.reload(getConfig().getConfigurationSection("join-gate"));
+                DialogEngine.PackInfo info = eng.packInfo();
                 sender.sendMessage(Component.text(String.format(Locale.ROOT, "[DialogUI] Reloaded %d menus & pack in %.1fms via %s (SHA-1 %s...)",
                     eng.menuIds().size(), (System.nanoTime() - t0) / 1e6, info.hostSummary(), shortSha(info.sha1Hex())), NamedTextColor.GREEN));
             }
@@ -211,6 +481,109 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
                 DialogEngine.PackInfo info = eng.packInfo();
                 if (sender instanceof Player p) { eng.sendPack(p); p.sendMessage(Component.text("[DialogUI] Sent pack via " + info.hostSummary() + " (" + shortSha(info.sha1Hex()) + "...)", TextColor.color(0x4CC9F0))); }
                 else sender.sendMessage("Host: " + info.hostSummary() + " | SHA-1: " + info.sha1Hex() + " | Files: " + info.fileCount());
+            }
+            case "validate" -> {
+                if (!admin(sender)) return true;
+                List<MenuValidator.Report> reports;
+                if (args.length >= 2) {
+                    MenuValidator.Report single = eng.validateMenu(args[1]);
+                    if (single == null) {
+                        sender.sendMessage(Component.text("[DialogUI] Unknown YAML menu '" + args[1] + "'.", NamedTextColor.RED));
+                        return true;
+                    }
+                    reports = List.of(single);
+                } else {
+                    reports = eng.validateAllMenus();
+                }
+                if (reports.isEmpty()) {
+                    sender.sendMessage(Component.text("[DialogUI] No YAML menus found to validate.", NamedTextColor.GRAY));
+                    return true;
+                }
+                int totalErr = 0, totalWarn = 0;
+                for (MenuValidator.Report r : reports) {
+                    totalErr += r.errorCount();
+                    totalWarn += r.warningCount();
+                    NamedTextColor statusCol = r.hasErrors() ? NamedTextColor.RED : (r.hasWarnings() ? NamedTextColor.YELLOW : NamedTextColor.GREEN);
+                    String status = r.hasErrors() ? "FAIL" : (r.hasWarnings() ? "WARN" : "OK");
+                    MenuValidator.Metrics m = r.metrics();
+                    sender.sendMessage(Component.text("[Validate] " + r.menuId() + " ", TextColor.color(0x4CC9F0))
+                        .append(Component.text(status, statusCol, TextDecoration.BOLD))
+                        .append(Component.text(String.format(Locale.ROOT, " (%dx%d, %d elems, ~%d glyphs, %d err, %d warn)",
+                            m.canvasWidth(), m.canvasHeight(), m.elementCount(), m.estimatedGlyphs(), r.errorCount(), r.warningCount()), NamedTextColor.GRAY)));
+                    for (MenuValidator.Issue issue : r.issues()) {
+                        NamedTextColor col = issue.severity() == MenuValidator.Severity.ERROR ? NamedTextColor.RED
+                            : (issue.severity() == MenuValidator.Severity.WARNING ? NamedTextColor.YELLOW : NamedTextColor.GRAY);
+                        sender.sendMessage(Component.text("  " + issue.format(), col));
+                    }
+                }
+                sender.sendMessage(Component.text(String.format(Locale.ROOT,
+                    "[DialogUI] Validated %d menu(s): %d error(s), %d warning(s).", reports.size(), totalErr, totalWarn),
+                    totalErr > 0 ? NamedTextColor.RED : (totalWarn > 0 ? NamedTextColor.YELLOW : NamedTextColor.GREEN)));
+            }
+            case "dev" -> {
+                if (!admin(sender)) return true;
+                String sub = args.length >= 2 ? args[1].trim().toLowerCase(Locale.ROOT) : "status";
+                if (devBridge == null) devBridge = new LiveDevBridge(this, eng);
+                switch (sub) {
+                    case "start" -> {
+                        int port = 8766;
+                        if (args.length >= 3) {
+                            try { port = Integer.parseInt(args[2].trim()); }
+                            catch (NumberFormatException ignored) {
+                                sender.sendMessage(Component.text("Invalid port: " + args[2], NamedTextColor.RED));
+                                return true;
+                            }
+                        }
+                        try {
+                            UUID ownerUid = sender instanceof Player p ? p.getUniqueId() : null;
+                            String url = devBridge.start(port, ownerUid);
+                            sender.sendMessage(Component.text("[DialogUI Dev] ", TextColor.color(0x4CC9F0), TextDecoration.BOLD)
+                                .append(Component.text("Localhost live bridge started! Paste in DialogUI Studio -> Live Bridge:", NamedTextColor.GREEN)));
+                            sender.sendMessage(Component.text(url, NamedTextColor.YELLOW)
+                                .clickEvent(net.kyori.adventure.text.event.ClickEvent.copyToClipboard(url))
+                                .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("Click to copy WebSocket URL"))));
+                        } catch (Exception ex) {
+                            sender.sendMessage(Component.text("[DialogUI Dev] Failed to start bridge: " + ex.getMessage(), NamedTextColor.RED));
+                        }
+                    }
+                    case "stop" -> {
+                        devBridge.stop();
+                        sender.sendMessage(Component.text("[DialogUI Dev] Live dev bridge stopped.", NamedTextColor.GRAY));
+                    }
+                    case "watch" -> {
+                        String mode = args.length >= 3 ? args[2].trim().toLowerCase(Locale.ROOT) : "status";
+                        switch (mode) {
+                            case "on", "start" -> {
+                                if (fileWatcher != null && fileWatcher.isRunning()) {
+                                    sender.sendMessage(Component.text("[DialogUI Dev] Live file watcher is already running.", NamedTextColor.GRAY));
+                                } else if (startFileWatcher()) {
+                                    sender.sendMessage(Component.text("[DialogUI Dev] Live file watcher enabled (auto-reloading menus/themes/partials/lang).", NamedTextColor.GREEN));
+                                } else {
+                                    sender.sendMessage(Component.text("[DialogUI Dev] Could not start live file watcher.", NamedTextColor.RED));
+                                }
+                            }
+                            case "off", "stop" -> {
+                                stopFileWatcher();
+                                sender.sendMessage(Component.text("[DialogUI Dev] Live file watcher disabled.", NamedTextColor.GRAY));
+                            }
+                            default -> {
+                                boolean active = fileWatcher != null && fileWatcher.isRunning();
+                                sender.sendMessage(Component.text("[DialogUI Dev] File watcher is " + (active ? "ON" : "OFF")
+                                    + ". Usage: /dialogui dev watch <on|off>", active ? NamedTextColor.GREEN : NamedTextColor.GRAY));
+                            }
+                        }
+                    }
+                    default -> {
+                        boolean watchActive = fileWatcher != null && fileWatcher.isRunning();
+                        if (devBridge.isRunning()) {
+                            sender.sendMessage(Component.text("[DialogUI Dev] Bridge running on 127.0.0.1:" + devBridge.port()
+                                + " (" + devBridge.connectedClients() + " client(s)) | File watcher: " + (watchActive ? "ON" : "OFF"), NamedTextColor.GREEN));
+                        } else {
+                            sender.sendMessage(Component.text("[DialogUI Dev] Bridge is stopped | File watcher: " + (watchActive ? "ON" : "OFF")
+                                + ". Run /dialogui dev <start|watch on> to begin.", NamedTextColor.GRAY));
+                        }
+                    }
+                }
             }
             case "perf" -> {
                 if (!admin(sender)) return true;
@@ -220,15 +593,72 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
                         info.hostSummary(), info.fileCount(), info.zipBytes() / 1024.0, eng.cachedDialogCount(),
                         (h + m) == 0 ? 100.0 : (h * 100.0 / (h + m)), h, m, eng.menuIds().size(), eng.atlas().allSprites().size(), eng.activeSessionCount()), NamedTextColor.GRAY)));
             }
-            default -> sender.sendMessage(Component.text("Usage: /dialogui <open|view|theme|debug|list|reload|pack|perf>", NamedTextColor.GRAY));
+            case "data" -> {
+                if (!admin(sender)) return true;
+                String sub = args.length >= 2 ? args[1].trim().toLowerCase(Locale.ROOT) : "export";
+                if (!"export".equals(sub)) {
+                    sender.sendMessage(Component.text("Usage: /dialogui data export", NamedTextColor.GRAY));
+                    return true;
+                }
+                try {
+                    java.nio.file.Path out = eng.exportStudioSnapshot(null);
+                    sender.sendMessage(Component.text("[DialogUI] ", TextColor.color(0x4CC9F0), TextDecoration.BOLD)
+                        .append(Component.text("Exported Studio data snapshot to " + out.getFileName()
+                            + " (" + eng.themes().all().size() + " themes, " + eng.menuIds().size() + " menus).", NamedTextColor.GREEN)));
+                } catch (Exception ex) {
+                    sender.sendMessage(Component.text("[DialogUI] Export failed: " + ex.getMessage(), NamedTextColor.RED));
+                }
+            }
+            case "import" -> {
+                if (!admin(sender)) return true;
+                if (args.length < 3 || !"deluxemenus".equalsIgnoreCase(args[1].trim())) {
+                    sender.sendMessage(Component.text("Usage: /dialogui import deluxemenus <file> [targetMenuId]", NamedTextColor.GRAY));
+                    return true;
+                }
+                String fileArg = args[2].trim();
+                String targetId = args.length >= 4 ? args[3].trim() : null;
+                java.nio.file.Path dataDir = getDataFolder().toPath();
+                java.nio.file.Path src = resolveImportFile(dataDir, fileArg);
+                if (src == null || !java.nio.file.Files.isRegularFile(src)) {
+                    sender.sendMessage(Component.text("[DialogUI] DeluxeMenus file not found: " + fileArg
+                        + " (checked plugins/DialogUI/imports/ and plugins/DeluxeMenus/gui_menus/)", NamedTextColor.RED));
+                    return true;
+                }
+                try {
+                    DeluxeMenusImporter.ImportResult res = DeluxeMenusImporter.importFile(src, targetId);
+                    java.nio.file.Path destDir = dataDir.resolve("menus");
+                    java.nio.file.Files.createDirectories(destDir);
+                    java.nio.file.Path destFile = destDir.resolve(res.menuId() + ".yml");
+                    java.nio.file.Files.writeString(destFile, res.yaml(), java.nio.charset.StandardCharsets.UTF_8);
+                    eng.reloadAll();
+                    sender.sendMessage(Component.text("[DialogUI] ", TextColor.color(0x4CC9F0), TextDecoration.BOLD)
+                        .append(Component.text("Imported '" + src.getFileName() + "' -> menus/" + res.menuId() + ".yml ("
+                            + res.importedItems() + " items converted, " + res.skippedItems() + " skipped).", NamedTextColor.GREEN)));
+                } catch (Exception ex) {
+                    sender.sendMessage(Component.text("[DialogUI] DeluxeMenus import failed: " + ex.getMessage(), NamedTextColor.RED));
+                }
+            }
+            default -> sender.sendMessage(Component.text("Usage: /dialogui <open|view|theme|debug|validate|dev|data|import|list|reload|pack|perf>", NamedTextColor.GRAY));
         }
         return true;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command c, String a, String[] args) {
-        if (args.length == 1) return (s.hasPermission("dialogui.admin") ? List.of("open", "view", "theme", "debug", "list", "reload", "pack", "perf") : List.of("open", "view", "theme", "list", "pack"))
+        if (args.length == 1) return (s.hasPermission("dialogui.admin") ? List.of("open", "view", "theme", "debug", "validate", "dev", "data", "import", "list", "reload", "pack", "perf") : List.of("open", "view", "theme", "list", "pack"))
             .stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if (args.length == 2 && "data".equalsIgnoreCase(args[0]) && s.hasPermission("dialogui.admin")) {
+            return filterByPrefix(List.of("export"), args[1]);
+        }
+        if (args.length == 2 && "import".equalsIgnoreCase(args[0]) && s.hasPermission("dialogui.admin")) {
+            return filterByPrefix(List.of("deluxemenus"), args[1]);
+        }
+        if (args.length == 2 && "dev".equalsIgnoreCase(args[0]) && s.hasPermission("dialogui.admin")) {
+            return filterByPrefix(List.of("start", "stop", "status", "watch"), args[1]);
+        }
+        if (args.length == 3 && "dev".equalsIgnoreCase(args[0]) && "watch".equalsIgnoreCase(args[1]) && s.hasPermission("dialogui.admin")) {
+            return filterByPrefix(List.of("on", "off", "status"), args[2]);
+        }
         if (args.length == 2 && "view".equalsIgnoreCase(args[0])) {
             return filterByPrefix(List.of("compact", "wide"), args[1]);
         }
@@ -254,6 +684,10 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
         if (args.length == 3 && "debug".equalsIgnoreCase(args[0])) {
             if (!s.hasPermission("dialogui.admin")) return List.of();
             return filterByPrefix(onlinePlayerNames(), args[2]);
+        }
+        if (args.length == 2 && "validate".equalsIgnoreCase(args[0])) {
+            if (!s.hasPermission("dialogui.admin") || eng == null) return List.of();
+            return filterByPrefix(eng.menuIds(), args[1]);
         }
         if (args.length == 2 && "open".equalsIgnoreCase(args[0])) {
             if (eng == null) return List.of();
@@ -305,6 +739,20 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
             if (value != null && value.toLowerCase(Locale.ROOT).startsWith(p)) out.add(value);
         }
         return out;
+    }
+
+    private static java.nio.file.Path resolveImportFile(java.nio.file.Path dataDir, String fileArg) {
+        if (fileArg == null || fileArg.isBlank() || fileArg.contains("..")) return null;
+        java.nio.file.Path importsCandidate = dataDir.resolve("imports").resolve(fileArg).normalize();
+        if (java.nio.file.Files.isRegularFile(importsCandidate)) return importsCandidate;
+        java.nio.file.Path pluginsDir = dataDir.getParent();
+        if (pluginsDir != null) {
+            java.nio.file.Path dmCandidate = pluginsDir.resolve("DeluxeMenus").resolve("gui_menus").resolve(fileArg).normalize();
+            if (java.nio.file.Files.isRegularFile(dmCandidate)) return dmCandidate;
+        }
+        java.nio.file.Path direct = dataDir.resolve(fileArg).normalize();
+        if (direct.startsWith(dataDir.normalize()) && java.nio.file.Files.isRegularFile(direct)) return direct;
+        return null;
     }
 
     private static boolean admin(CommandSender s) { if (s.hasPermission("dialogui.admin")) return true; s.sendMessage(Component.text("No permission (dialogui.admin).", NamedTextColor.RED)); return false; }

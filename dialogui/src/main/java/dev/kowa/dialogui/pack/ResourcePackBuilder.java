@@ -133,6 +133,7 @@ public final class ResourcePackBuilder {
             "...##...", "...##...", ".######.", "..####..", "..####..", ".##..##.", "#......#", "........"
         }));
         atlas.registerSmoothBarIcons();
+        dev.kowa.dialogui.menu.widget.WidgetSupport.registerUniversalNineSlice(atlas);
     }
 
     private static BufferedImage pixelArt(String[] rows) {
@@ -190,6 +191,7 @@ public final class ResourcePackBuilder {
             pack.put("assets/" + DialogFonts.NAMESPACE + "/font/l" + s + ".json", DialogFonts.largeFontJson(s));
         }
         pack.put(DialogFonts.MICRO_TEXTURE_PATH, DialogFonts.microSheetPng());
+        pack.put(ExtendedGlyphSheet.TEXTURE_PATH, DialogFonts.extGlyphSheetPng());
         atlas.writeToPack(pack);
 
         pack.put("assets/minecraft/textures/gui/sprites/dialog/warning_button.png", SEAL_NORMAL);

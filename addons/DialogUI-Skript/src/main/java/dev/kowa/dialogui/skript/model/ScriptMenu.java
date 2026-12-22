@@ -22,7 +22,14 @@ public final class ScriptMenu {
     public record RoundedBoxSprite(String id, int width, int height, String fill, String border, String sheen) implements InlineSprite {}
     public record SolidRectSprite(String id, int width, int height, String fill) implements InlineSprite {}
 
-    public sealed interface Element permits SpriteElement, TextElement, BarElement, HitboxElement {}
+    public sealed interface Element permits SpriteElement, TextElement, BarElement, HitboxElement, WidgetElement {}
+    public record WidgetElement(String type, Map<String, Object> properties) implements Element {
+        public WidgetElement {
+            if (type == null || type.isBlank()) throw new IllegalArgumentException("Widget type must not be blank");
+            type = type.trim().toLowerCase(Locale.ROOT);
+            properties = properties == null ? Map.of() : new LinkedHashMap<>(properties);
+        }
+    }
     public record SpriteElement(String sprite, String x, String y, String tint, List<String> frames,
                                 List<String> tintFrames, Integer frameTicks, String loop, String when) implements Element {}
     public record TextElement(String text, String x, String y, String color, String align, boolean micro,
@@ -34,6 +41,7 @@ public final class ScriptMenu {
     private final String id;
     private int width = 680;
     private int height = 340;
+    private String theme;
     private boolean hideFooter = true;
     private int refreshTicks = 0;
     private final Map<String, Object> stateDefaults = new LinkedHashMap<>();
@@ -54,6 +62,8 @@ public final class ScriptMenu {
     public String id() { return id; }
     public int width() { return width; }
     public int height() { return height; }
+    public String theme() { return theme; }
+    public void setTheme(String theme) { this.theme = (theme == null || theme.isBlank()) ? null : theme.trim(); }
     public boolean hideFooter() { return hideFooter; }
     public int refreshTicks() { return refreshTicks; }
     public Map<String, Object> stateDefaults() { return stateDefaults; }
@@ -105,6 +115,10 @@ public final class ScriptMenu {
         elements.add(element);
     }
 
+    public void addWidgetElement(String type, Map<String, Object> properties) {
+        elements.add(new WidgetElement(type, properties));
+    }
+
     /** Serializes this builder to DialogUI's YAML menu schema and compiles it. */
     public YamlMenu build() {
         return YamlMenu.load(new StringReader(toYaml()), id);
@@ -116,6 +130,7 @@ public final class ScriptMenu {
         cfg.set("id", id);
         cfg.set("width", width);
         cfg.set("height", height);
+        if (theme != null && !theme.isBlank()) cfg.set("theme", theme);
         cfg.set("hide-footer", hideFooter);
         cfg.set("refresh-ticks", refreshTicks);
         if (!stateDefaults.isEmpty()) {
@@ -197,6 +212,13 @@ public final class ScriptMenu {
             if (hitbox.action() != null) map.put("action", hitbox.action());
             if (hitbox.sprite() != null) map.put("sprite", hitbox.sprite());
             if (hitbox.when() != null) map.put("when", hitbox.when());
+        } else if (element instanceof WidgetElement widget) {
+            map.put("type", widget.type());
+            for (Map.Entry<String, Object> entry : widget.properties().entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    map.put(entry.getKey(), entry.getValue());
+                }
+            }
         }
         return map;
     }

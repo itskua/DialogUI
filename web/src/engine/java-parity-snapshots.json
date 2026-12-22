@@ -1,0 +1,4210 @@
+{
+  "welcome": {
+    "compact": {
+      "width": 348,
+      "height": 204,
+      "hideFooter": true,
+      "spriteCount": 15,
+      "texts": [
+        {
+          "text": "DIALOGUI",
+          "x": 26,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WIDE",
+          "x": 271,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "▶ OVERVIEW",
+          "x": 69,
+          "y": 46,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "QUICK GUIDE",
+          "x": 231,
+          "y": 46,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Welcome, ParityBot!",
+          "x": 24,
+          "y": 72,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ONLINE",
+          "x": 295,
+          "y": 74,
+          "colorRgb": 5427579,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Pixel-exact responsive canvas UI",
+          "x": 36,
+          "y": 94,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Zero client mods \u0026 instant hot reload",
+          "x": 36,
+          "y": 110,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "QUICK GUIDE \u003e",
+          "x": 52,
+          "y": 154,
+          "colorRgb": 724242,
+          "micro": false,
+          "bold": true,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "CLOSE MENU",
+          "x": 223,
+          "y": 154,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "EDIT MENUS/ · /DIALOGUI RELOAD",
+          "x": 106,
+          "y": 181,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 252,
+          "y": 10,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 316,
+          "y": 10,
+          "w": 18,
+          "h": 18,
+          "actionId": "close"
+        },
+        {
+          "x": 14,
+          "y": 40,
+          "w": 156,
+          "h": 18,
+          "actionId": "set_state:tab\u003dhome"
+        },
+        {
+          "x": 178,
+          "y": 40,
+          "w": 156,
+          "h": 18,
+          "actionId": "set_state:tab\u003dguide"
+        },
+        {
+          "x": 14,
+          "y": 148,
+          "w": 156,
+          "h": 20,
+          "actionId": "set_state:tab\u003dguide"
+        },
+        {
+          "x": 178,
+          "y": 148,
+          "w": 156,
+          "h": 20,
+          "actionId": "close"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    },
+    "wide": {
+      "width": 552,
+      "height": 236,
+      "hideFooter": true,
+      "spriteCount": 18,
+      "texts": [
+        {
+          "text": "DIALOGUI",
+          "x": 26,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "COMPACT + WIDE BREAKPOINTS",
+          "x": 96,
+          "y": 16,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "COMPACT",
+          "x": 468,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "▶ OVERVIEW",
+          "x": 120,
+          "y": 46,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "QUICK GUIDE",
+          "x": 384,
+          "y": 46,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Welcome, ParityBot!",
+          "x": 24,
+          "y": 72,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ONLINE",
+          "x": 279,
+          "y": 74,
+          "colorRgb": 5427579,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Pixel-exact responsive canvas UI",
+          "x": 36,
+          "y": 94,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Zero client mods \u0026 instant hot reload",
+          "x": 36,
+          "y": 110,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Native inputs, item bodies \u0026 forms",
+          "x": 36,
+          "y": 126,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Tip: edit menus/*.yml, then run /dialogui reload",
+          "x": 24,
+          "y": 150,
+          "colorRgb": 6779536,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "VIEWPORT \u0026 SESSION",
+          "x": 350,
+          "y": 73,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "VIEWPORT",
+          "x": 338,
+          "y": 92,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "[WIDE]",
+          "x": 502,
+          "y": 92,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ACTIVE TAB",
+          "x": 338,
+          "y": 108,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "HOME",
+          "x": 507,
+          "y": 108,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "SLASH CMD",
+          "x": 338,
+          "y": 124,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "/DIALOGUI",
+          "x": 485,
+          "y": 124,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "TOGGLE VIEW IN HEADER",
+          "x": 338,
+          "y": 154,
+          "colorRgb": 6779536,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "QUICK GUIDE \u003e",
+          "x": 126,
+          "y": 190,
+          "colorRgb": 724242,
+          "micro": false,
+          "bold": true,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "CLOSE MENU",
+          "x": 400,
+          "y": 190,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "EDIT MENUS/ · /DIALOGUI RELOAD",
+          "x": 208,
+          "y": 216,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 456,
+          "y": 10,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 520,
+          "y": 10,
+          "w": 18,
+          "h": 18,
+          "actionId": "close"
+        },
+        {
+          "x": 14,
+          "y": 40,
+          "w": 258,
+          "h": 18,
+          "actionId": "set_state:tab\u003dhome"
+        },
+        {
+          "x": 280,
+          "y": 40,
+          "w": 258,
+          "h": 18,
+          "actionId": "set_state:tab\u003dguide"
+        },
+        {
+          "x": 14,
+          "y": 184,
+          "w": 304,
+          "h": 20,
+          "actionId": "set_state:tab\u003dguide"
+        },
+        {
+          "x": 328,
+          "y": 184,
+          "w": 210,
+          "h": 20,
+          "actionId": "close"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    }
+  },
+  "demo_layout": {
+    "compact": {
+      "width": 348,
+      "height": 208,
+      "hideFooter": true,
+      "spriteCount": 31,
+      "texts": [
+        {
+          "text": "\u003c BACK",
+          "x": 28,
+          "y": 17,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "LAYOUT LAB",
+          "x": 84,
+          "y": 16,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "COMPACT",
+          "x": 264,
+          "y": 17,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "X",
+          "x": 322,
+          "y": 17,
+          "colorRgb": 14707829,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "COLUMNS",
+          "x": 19,
+          "y": 48,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AUTO FLOW",
+          "x": 19,
+          "y": 58,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "3 COLS",
+          "x": 301,
+          "y": 48,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "FLEX ROWS",
+          "x": 19,
+          "y": 88,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WEIGHTED",
+          "x": 19,
+          "y": 98,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "1FR",
+          "x": 315,
+          "y": 88,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "TEMPLATES",
+          "x": 19,
+          "y": 128,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AUTO-LAID OUT",
+          "x": 19,
+          "y": 138,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "INCLUDE",
+          "x": 295,
+          "y": 128,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "OPEN THEMES",
+          "x": 39,
+          "y": 176,
+          "colorRgb": 724242,
+          "micro": true,
+          "bold": false,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "VIEW: COMPACT",
+          "x": 144,
+          "y": 176,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "CLOSE",
+          "x": 270,
+          "y": 176,
+          "colorRgb": 14707829,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 14,
+          "y": 12,
+          "w": 54,
+          "h": 18,
+          "actionId": "back"
+        },
+        {
+          "x": 252,
+          "y": 12,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 314,
+          "y": 12,
+          "w": 20,
+          "h": 18,
+          "actionId": "close"
+        },
+        {
+          "x": 14,
+          "y": 171,
+          "w": 103,
+          "h": 18,
+          "actionId": "push_menu:demo_themes"
+        },
+        {
+          "x": 122,
+          "y": 171,
+          "w": 104,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 231,
+          "y": 171,
+          "w": 103,
+          "h": 18,
+          "actionId": "close"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    },
+    "wide": {
+      "width": 552,
+      "height": 132,
+      "hideFooter": true,
+      "spriteCount": 31,
+      "texts": [
+        {
+          "text": "\u003c BACK",
+          "x": 28,
+          "y": 17,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "LAYOUT LAB",
+          "x": 84,
+          "y": 16,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WIDE",
+          "x": 475,
+          "y": 17,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "X",
+          "x": 526,
+          "y": 17,
+          "colorRgb": 14707829,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "COLUMNS",
+          "x": 19,
+          "y": 48,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AUTO FLOW",
+          "x": 19,
+          "y": 58,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "3 COLS",
+          "x": 153,
+          "y": 48,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "FLEX ROWS",
+          "x": 196,
+          "y": 48,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WEIGHTED",
+          "x": 196,
+          "y": 58,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "1FR",
+          "x": 343,
+          "y": 48,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "TEMPLATES",
+          "x": 372,
+          "y": 48,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AUTO-LAID OUT",
+          "x": 372,
+          "y": 58,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "INCLUDE",
+          "x": 499,
+          "y": 48,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "OPEN THEMES",
+          "x": 73,
+          "y": 96,
+          "colorRgb": 724242,
+          "micro": true,
+          "bold": false,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "VIEW: WIDE",
+          "x": 254,
+          "y": 96,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "CLOSE",
+          "x": 440,
+          "y": 96,
+          "colorRgb": 14707829,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 14,
+          "y": 12,
+          "w": 54,
+          "h": 18,
+          "actionId": "back"
+        },
+        {
+          "x": 456,
+          "y": 12,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 518,
+          "y": 12,
+          "w": 20,
+          "h": 18,
+          "actionId": "close"
+        },
+        {
+          "x": 14,
+          "y": 91,
+          "w": 171,
+          "h": 18,
+          "actionId": "push_menu:demo_themes"
+        },
+        {
+          "x": 190,
+          "y": 91,
+          "w": 172,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 367,
+          "y": 91,
+          "w": 171,
+          "h": 18,
+          "actionId": "close"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    }
+  },
+  "demo_themes": {
+    "compact": {
+      "width": 348,
+      "height": 204,
+      "hideFooter": true,
+      "spriteCount": 43,
+      "texts": [
+        {
+          "text": "\u003c BACK",
+          "x": 28,
+          "y": 17,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "THEME STUDIO",
+          "x": 84,
+          "y": 16,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "COMPACT",
+          "x": 264,
+          "y": 17,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "X",
+          "x": 322,
+          "y": 17,
+          "colorRgb": 14707829,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "OBSIDIAN",
+          "x": 73,
+          "y": 49,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "GILDED",
+          "x": 241,
+          "y": 49,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PARCHMENT",
+          "x": 70,
+          "y": 75,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "EMBER",
+          "x": 242,
+          "y": 75,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "EMERALD",
+          "x": 74,
+          "y": 101,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "SLATE",
+          "x": 243,
+          "y": 101,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PREVIEW HUD",
+          "x": 20,
+          "y": 132,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ON",
+          "x": 132,
+          "y": 132,
+          "colorRgb": 724242,
+          "micro": true,
+          "bold": false,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "SCALE",
+          "x": 177,
+          "y": 132,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "100%",
+          "x": 278,
+          "y": 132,
+          "colorRgb": 5032432,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "-",
+          "x": 258,
+          "y": 132,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "+",
+          "x": 316,
+          "y": 132,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "VIEW: COMPACT",
+          "x": 65,
+          "y": 154,
+          "colorRgb": 724242,
+          "micro": true,
+          "bold": false,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "RESET THEME",
+          "x": 226,
+          "y": 154,
+          "colorRgb": 14707829,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ACTIVE THEME: obsidian_cyan",
+          "x": 38,
+          "y": 176,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 14,
+          "y": 12,
+          "w": 54,
+          "h": 18,
+          "actionId": "back"
+        },
+        {
+          "x": 252,
+          "y": 12,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 314,
+          "y": 12,
+          "w": 20,
+          "h": 18,
+          "actionId": "close"
+        },
+        {
+          "x": 14,
+          "y": 43,
+          "w": 157,
+          "h": 20,
+          "actionId": "set_theme:obsidian_cyan;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 177,
+          "y": 43,
+          "w": 157,
+          "h": 20,
+          "actionId": "set_theme:gilded_aether;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 14,
+          "y": 69,
+          "w": 157,
+          "h": 20,
+          "actionId": "set_theme:parchment_codex;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 177,
+          "y": 69,
+          "w": 157,
+          "h": 20,
+          "actionId": "set_theme:nether_ember;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 14,
+          "y": 95,
+          "w": 157,
+          "h": 20,
+          "actionId": "set_theme:emerald_grove;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 177,
+          "y": 95,
+          "w": 157,
+          "h": 20,
+          "actionId": "set_theme:vanilla_slate;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 20,
+          "y": 127,
+          "w": 151,
+          "h": 18,
+          "actionId": "toggle_state:preview_hud"
+        },
+        {
+          "x": 252,
+          "y": 127,
+          "w": 18,
+          "h": 18,
+          "actionId": "step_state:preview_scale:-25:50:150"
+        },
+        {
+          "x": 310,
+          "y": 127,
+          "w": 18,
+          "h": 18,
+          "actionId": "step_state:preview_scale:25:50:150"
+        },
+        {
+          "x": 20,
+          "y": 149,
+          "w": 151,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 177,
+          "y": 149,
+          "w": 151,
+          "h": 18,
+          "actionId": "reset_theme"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    },
+    "wide": {
+      "width": 552,
+      "height": 182,
+      "hideFooter": true,
+      "spriteCount": 43,
+      "texts": [
+        {
+          "text": "\u003c BACK",
+          "x": 28,
+          "y": 17,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "THEME STUDIO",
+          "x": 84,
+          "y": 16,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WIDE",
+          "x": 475,
+          "y": 17,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "X",
+          "x": 526,
+          "y": 17,
+          "colorRgb": 14707829,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "OBSIDIAN",
+          "x": 80,
+          "y": 49,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "GILDED",
+          "x": 262,
+          "y": 49,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PARCHMENT",
+          "x": 431,
+          "y": 49,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "EMBER",
+          "x": 86,
+          "y": 75,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "EMERALD",
+          "x": 258,
+          "y": 75,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "SLATE",
+          "x": 441,
+          "y": 75,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PREVIEW HUD",
+          "x": 20,
+          "y": 106,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ON",
+          "x": 234,
+          "y": 106,
+          "colorRgb": 724242,
+          "micro": true,
+          "bold": false,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "SCALE",
+          "x": 279,
+          "y": 106,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "100%",
+          "x": 457,
+          "y": 106,
+          "colorRgb": 5032432,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "-",
+          "x": 412,
+          "y": 106,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "+",
+          "x": 520,
+          "y": 106,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "VIEW: WIDE",
+          "x": 124,
+          "y": 128,
+          "colorRgb": 724242,
+          "micro": true,
+          "bold": false,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "RESET THEME",
+          "x": 379,
+          "y": 128,
+          "colorRgb": 14707829,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ACTIVE THEME: obsidian_cyan",
+          "x": 38,
+          "y": 150,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 14,
+          "y": 12,
+          "w": 54,
+          "h": 18,
+          "actionId": "back"
+        },
+        {
+          "x": 456,
+          "y": 12,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 518,
+          "y": 12,
+          "w": 20,
+          "h": 18,
+          "actionId": "close"
+        },
+        {
+          "x": 14,
+          "y": 43,
+          "w": 171,
+          "h": 20,
+          "actionId": "set_theme:obsidian_cyan;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 191,
+          "y": 43,
+          "w": 171,
+          "h": 20,
+          "actionId": "set_theme:gilded_aether;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 368,
+          "y": 43,
+          "w": 170,
+          "h": 20,
+          "actionId": "set_theme:parchment_codex;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 14,
+          "y": 69,
+          "w": 171,
+          "h": 20,
+          "actionId": "set_theme:nether_ember;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 191,
+          "y": 69,
+          "w": 171,
+          "h": 20,
+          "actionId": "set_theme:emerald_grove;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 368,
+          "y": 69,
+          "w": 170,
+          "h": 20,
+          "actionId": "set_theme:vanilla_slate;sound:ui.button.click:0.6:1.2"
+        },
+        {
+          "x": 20,
+          "y": 101,
+          "w": 253,
+          "h": 18,
+          "actionId": "toggle_state:preview_hud"
+        },
+        {
+          "x": 406,
+          "y": 101,
+          "w": 18,
+          "h": 18,
+          "actionId": "step_state:preview_scale:-25:50:150"
+        },
+        {
+          "x": 514,
+          "y": 101,
+          "w": 18,
+          "h": 18,
+          "actionId": "step_state:preview_scale:25:50:150"
+        },
+        {
+          "x": 20,
+          "y": 123,
+          "w": 253,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 279,
+          "y": 123,
+          "w": 253,
+          "h": 18,
+          "actionId": "reset_theme"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    }
+  },
+  "demo_widgets": {
+    "compact": {
+      "width": 348,
+      "height": 224,
+      "hideFooter": true,
+      "spriteCount": 39,
+      "texts": [
+        {
+          "text": "\u003c HUB",
+          "x": 30,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "INPUT WIDGETS",
+          "x": 92,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WIDE",
+          "x": 271,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "THEME PRESET",
+          "x": 14,
+          "y": 40,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Plains",
+          "x": 22,
+          "y": 54,
+          "colorRgb": 5427579,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "DIFFICULTY",
+          "x": 14,
+          "y": 80,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "SAFE",
+          "x": 27,
+          "y": 96,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "NORM",
+          "x": 83,
+          "y": 96,
+          "colorRgb": 5032432,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "HARD",
+          "x": 133,
+          "y": 96,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PARTICLES",
+          "x": 14,
+          "y": 130,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "60%",
+          "x": 122,
+          "y": 130,
+          "colorRgb": 5032432,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "-",
+          "x": 99,
+          "y": 130,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "+",
+          "x": 157,
+          "y": 130,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "LIVE STATE",
+          "x": 22,
+          "y": 164,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PRESET PLAINS",
+          "x": 22,
+          "y": 175,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "DIFF NORMAL · 60%",
+          "x": 22,
+          "y": 185,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "HUD TRUE · SFX TRUE",
+          "x": 22,
+          "y": 195,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "HUD OVERLAY",
+          "x": 178,
+          "y": 48,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ON",
+          "x": 295,
+          "y": 48,
+          "colorRgb": 724242,
+          "micro": true,
+          "bold": false,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "UI CLICK SOUNDS",
+          "x": 195,
+          "y": 80,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AUTO-SAVE PRESETS",
+          "x": 195,
+          "y": 112,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "NOTIFICATIONS",
+          "x": 178,
+          "y": 142,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Toast",
+          "x": 195,
+          "y": 156,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Chat",
+          "x": 195,
+          "y": 178,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Silent",
+          "x": 195,
+          "y": 200,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 14,
+          "y": 10,
+          "w": 54,
+          "h": 18,
+          "actionId": "back"
+        },
+        {
+          "x": 252,
+          "y": 10,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 316,
+          "y": 10,
+          "w": 18,
+          "h": 18,
+          "actionId": "close"
+        },
+        {
+          "x": 14,
+          "y": 48,
+          "w": 156,
+          "h": 20,
+          "actionId": "set_state:__dd_biome_preset\u003dtrue"
+        },
+        {
+          "x": 14,
+          "y": 90,
+          "w": 50,
+          "h": 20,
+          "actionId": "set_state:difficulty\u003dpeaceful"
+        },
+        {
+          "x": 67,
+          "y": 90,
+          "w": 50,
+          "h": 20,
+          "actionId": "set_state:difficulty\u003dnormal"
+        },
+        {
+          "x": 120,
+          "y": 90,
+          "w": 50,
+          "h": 20,
+          "actionId": "set_state:difficulty\u003dhard"
+        },
+        {
+          "x": 92,
+          "y": 124,
+          "w": 20,
+          "h": 20,
+          "actionId": "step_state:particle_density:-20:0:100"
+        },
+        {
+          "x": 150,
+          "y": 124,
+          "w": 20,
+          "h": 20,
+          "actionId": "step_state:particle_density:20:0:100"
+        },
+        {
+          "x": 178,
+          "y": 42,
+          "w": 156,
+          "h": 20,
+          "actionId": "toggle_state:hud_enabled"
+        },
+        {
+          "x": 178,
+          "y": 74,
+          "w": 156,
+          "h": 20,
+          "actionId": "toggle_state:sound_fx"
+        },
+        {
+          "x": 178,
+          "y": 106,
+          "w": 156,
+          "h": 20,
+          "actionId": "toggle_state:auto_save"
+        },
+        {
+          "x": 178,
+          "y": 152,
+          "w": 156,
+          "h": 16,
+          "actionId": "set_state:notif_mode\u003dtoast"
+        },
+        {
+          "x": 178,
+          "y": 174,
+          "w": 156,
+          "h": 16,
+          "actionId": "set_state:notif_mode\u003dchat"
+        },
+        {
+          "x": 178,
+          "y": 196,
+          "w": 156,
+          "h": 16,
+          "actionId": "set_state:notif_mode\u003doff"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    },
+    "wide": {
+      "width": 552,
+      "height": 248,
+      "hideFooter": true,
+      "spriteCount": 40,
+      "texts": [
+        {
+          "text": "\u003c HUB",
+          "x": 30,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "INPUT WIDGETS",
+          "x": 92,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "DROPDOWN · SEGMENTED · STEPPER · TOGGLE · CHECKBOX · RADIO",
+          "x": 188,
+          "y": 16,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "COMPACT",
+          "x": 468,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "THEME PRESET",
+          "x": 24,
+          "y": 46,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Plains",
+          "x": 32,
+          "y": 60,
+          "colorRgb": 5427579,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "DIFFICULTY",
+          "x": 24,
+          "y": 90,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PEACEFUL",
+          "x": 38,
+          "y": 110,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "NORMAL",
+          "x": 126,
+          "y": 110,
+          "colorRgb": 5032432,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "HARD",
+          "x": 210,
+          "y": 110,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PARTICLES",
+          "x": 24,
+          "y": 154,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "60%",
+          "x": 193,
+          "y": 154,
+          "colorRgb": 5032432,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "-",
+          "x": 150,
+          "y": 154,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "+",
+          "x": 248,
+          "y": 154,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "HUD OVERLAY",
+          "x": 24,
+          "y": 198,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ON",
+          "x": 222,
+          "y": 198,
+          "colorRgb": 724242,
+          "micro": true,
+          "bold": false,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "PREFERENCES",
+          "x": 291,
+          "y": 48,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "UI CLICK SOUNDS",
+          "x": 308,
+          "y": 72,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AUTO-SAVE PRESETS",
+          "x": 308,
+          "y": 108,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "NOTIFICATION MODE",
+          "x": 291,
+          "y": 142,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Toast",
+          "x": 308,
+          "y": 159,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Chat",
+          "x": 308,
+          "y": 183,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Silent",
+          "x": 308,
+          "y": 207,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 14,
+          "y": 10,
+          "w": 54,
+          "h": 18,
+          "actionId": "back"
+        },
+        {
+          "x": 456,
+          "y": 10,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 520,
+          "y": 10,
+          "w": 18,
+          "h": 18,
+          "actionId": "close"
+        },
+        {
+          "x": 24,
+          "y": 54,
+          "w": 237,
+          "h": 20,
+          "actionId": "set_state:__dd_biome_preset\u003dtrue"
+        },
+        {
+          "x": 24,
+          "y": 102,
+          "w": 77,
+          "h": 24,
+          "actionId": "set_state:difficulty\u003dpeaceful"
+        },
+        {
+          "x": 104,
+          "y": 102,
+          "w": 77,
+          "h": 24,
+          "actionId": "set_state:difficulty\u003dnormal"
+        },
+        {
+          "x": 184,
+          "y": 102,
+          "w": 77,
+          "h": 24,
+          "actionId": "set_state:difficulty\u003dhard"
+        },
+        {
+          "x": 143,
+          "y": 146,
+          "w": 20,
+          "h": 24,
+          "actionId": "step_state:particle_density:-20:0:100"
+        },
+        {
+          "x": 241,
+          "y": 146,
+          "w": 20,
+          "h": 24,
+          "actionId": "step_state:particle_density:20:0:100"
+        },
+        {
+          "x": 24,
+          "y": 190,
+          "w": 237,
+          "h": 24,
+          "actionId": "toggle_state:hud_enabled"
+        },
+        {
+          "x": 291,
+          "y": 64,
+          "w": 237,
+          "h": 24,
+          "actionId": "toggle_state:sound_fx"
+        },
+        {
+          "x": 291,
+          "y": 100,
+          "w": 237,
+          "h": 24,
+          "actionId": "toggle_state:auto_save"
+        },
+        {
+          "x": 291,
+          "y": 154,
+          "w": 237,
+          "h": 18,
+          "actionId": "set_state:notif_mode\u003dtoast"
+        },
+        {
+          "x": 291,
+          "y": 178,
+          "w": 237,
+          "h": 18,
+          "actionId": "set_state:notif_mode\u003dchat"
+        },
+        {
+          "x": 291,
+          "y": 202,
+          "w": 237,
+          "h": 18,
+          "actionId": "set_state:notif_mode\u003doff"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    }
+  },
+  "demo_overlays": {
+    "compact": {
+      "width": 348,
+      "height": 224,
+      "hideFooter": true,
+      "spriteCount": 29,
+      "texts": [
+        {
+          "text": "\u003c HUB",
+          "x": 30,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "OVERLAYS \u0026 MODALS",
+          "x": 92,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WIDE",
+          "x": 271,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "GENERAL",
+          "x": 28,
+          "y": 46,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AUDIO",
+          "x": 160,
+          "y": 46,
+          "colorRgb": 9213618,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ALERTS",
+          "x": 264,
+          "y": 46,
+          "colorRgb": 9213618,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "TIP: CLICK TABS, ACCORDION OR OPEN MODAL",
+          "x": 32,
+          "y": 72,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "CLOSED",
+          "x": 296,
+          "y": 101,
+          "colorRgb": 6779536,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ADVANCED DETAILS",
+          "x": 32,
+          "y": 100,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PAGE 1: OVERLAY PRIMITIVES - TAB general",
+          "x": 14,
+          "y": 161,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "RESET PROFILE",
+          "x": 49,
+          "y": 179,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "HIDE TOAST",
+          "x": 224,
+          "y": 179,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PAGE 1 / 4",
+          "x": 153,
+          "y": 202,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "◀ PREV",
+          "x": 33,
+          "y": 202,
+          "colorRgb": 6779536,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "NEXT ▶",
+          "x": 289,
+          "y": 202,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 14,
+          "y": 10,
+          "w": 54,
+          "h": 18,
+          "actionId": "back"
+        },
+        {
+          "x": 252,
+          "y": 10,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 316,
+          "y": 10,
+          "w": 18,
+          "h": 18,
+          "actionId": "close"
+        },
+        {
+          "x": 14,
+          "y": 40,
+          "w": 104,
+          "h": 20,
+          "actionId": "set_state:section\u003dgeneral"
+        },
+        {
+          "x": 122,
+          "y": 40,
+          "w": 104,
+          "h": 20,
+          "actionId": "set_state:section\u003daudio"
+        },
+        {
+          "x": 230,
+          "y": 40,
+          "w": 104,
+          "h": 20,
+          "actionId": "set_state:section\u003dalerts"
+        },
+        {
+          "x": 318,
+          "y": 68,
+          "w": 16,
+          "h": 16,
+          "actionId": "set_state:toast_visible\u003dfalse"
+        },
+        {
+          "x": 14,
+          "y": 94,
+          "w": 320,
+          "h": 20,
+          "actionId": "toggle_state:acc_open"
+        },
+        {
+          "x": 14,
+          "y": 173,
+          "w": 156,
+          "h": 20,
+          "actionId": "set_state:confirm_open\u003dtrue"
+        },
+        {
+          "x": 178,
+          "y": 173,
+          "w": 156,
+          "h": 20,
+          "actionId": "set_state:toast_visible\u003dfalse"
+        },
+        {
+          "x": 14,
+          "y": 198,
+          "w": 64,
+          "h": 16,
+          "actionId": "noop"
+        },
+        {
+          "x": 270,
+          "y": 198,
+          "w": 64,
+          "h": 16,
+          "actionId": "step_state:page:1:1:4"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    },
+    "wide": {
+      "width": 552,
+      "height": 252,
+      "hideFooter": true,
+      "spriteCount": 29,
+      "texts": [
+        {
+          "text": "\u003c HUB",
+          "x": 30,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "OVERLAYS \u0026 MODALS",
+          "x": 92,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "TABS · TOAST · ACCORDION · MODAL",
+          "x": 240,
+          "y": 16,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "COMPACT",
+          "x": 468,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "GENERAL",
+          "x": 28,
+          "y": 46,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AUDIO",
+          "x": 262,
+          "y": 46,
+          "colorRgb": 9213618,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ALERTS",
+          "x": 434,
+          "y": 46,
+          "colorRgb": 9213618,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "TIP: CLICK TABS, ACCORDION OR OPEN MODAL",
+          "x": 32,
+          "y": 76,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "CLOSED",
+          "x": 500,
+          "y": 107,
+          "colorRgb": 6779536,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ADVANCED DETAILS",
+          "x": 32,
+          "y": 106,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PAGE 1: OVERLAY PRIMITIVES - TAB general",
+          "x": 14,
+          "y": 177,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "RESET PROFILE",
+          "x": 99,
+          "y": 198,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "HIDE TOAST",
+          "x": 377,
+          "y": 198,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "PAGE 1 / 4",
+          "x": 255,
+          "y": 226,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "◀ PREV",
+          "x": 33,
+          "y": 226,
+          "colorRgb": 6779536,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "NEXT ▶",
+          "x": 493,
+          "y": 226,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 14,
+          "y": 10,
+          "w": 54,
+          "h": 18,
+          "actionId": "back"
+        },
+        {
+          "x": 456,
+          "y": 10,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 520,
+          "y": 10,
+          "w": 18,
+          "h": 18,
+          "actionId": "close"
+        },
+        {
+          "x": 14,
+          "y": 40,
+          "w": 172,
+          "h": 20,
+          "actionId": "set_state:section\u003dgeneral"
+        },
+        {
+          "x": 190,
+          "y": 40,
+          "w": 172,
+          "h": 20,
+          "actionId": "set_state:section\u003daudio"
+        },
+        {
+          "x": 366,
+          "y": 40,
+          "w": 172,
+          "h": 20,
+          "actionId": "set_state:section\u003dalerts"
+        },
+        {
+          "x": 522,
+          "y": 72,
+          "w": 16,
+          "h": 16,
+          "actionId": "set_state:toast_visible\u003dfalse"
+        },
+        {
+          "x": 14,
+          "y": 100,
+          "w": 524,
+          "h": 20,
+          "actionId": "toggle_state:acc_open"
+        },
+        {
+          "x": 14,
+          "y": 190,
+          "w": 257,
+          "h": 24,
+          "actionId": "set_state:confirm_open\u003dtrue"
+        },
+        {
+          "x": 281,
+          "y": 190,
+          "w": 257,
+          "h": 24,
+          "actionId": "set_state:toast_visible\u003dfalse"
+        },
+        {
+          "x": 14,
+          "y": 220,
+          "w": 64,
+          "h": 20,
+          "actionId": "noop"
+        },
+        {
+          "x": 474,
+          "y": 220,
+          "w": 64,
+          "h": 20,
+          "actionId": "step_state:page:1:1:4"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    }
+  },
+  "demo_skill_tree": {
+    "compact": {
+      "width": 348,
+      "height": 224,
+      "hideFooter": true,
+      "spriteCount": 241,
+      "texts": [
+        {
+          "text": "ASCENSION",
+          "x": 14,
+          "y": 10,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": true
+        },
+        {
+          "text": "SP: 5",
+          "x": 246,
+          "y": 15,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WIDE",
+          "x": 285,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "X",
+          "x": 328,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "VIEW: STANDARD",
+          "x": 18,
+          "y": 39,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "-",
+          "x": 293,
+          "y": 38,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "+",
+          "x": 306,
+          "y": 38,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "CORE",
+          "x": 164,
+          "y": 116,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "1/3",
+          "x": 167,
+          "y": 80,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/3",
+          "x": 121,
+          "y": 116,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/3",
+          "x": 213,
+          "y": 116,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/3",
+          "x": 167,
+          "y": 146,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/1",
+          "x": 75,
+          "y": 116,
+          "colorRgb": 6779536,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/1",
+          "x": 259,
+          "y": 116,
+          "colorRgb": 6779536,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "BLADE MASTERY - LV.1/3",
+          "x": 20,
+          "y": 165,
+          "colorRgb": 15247445,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "CLICK ANY NODE TO INSPECT OR USE THE TOOLBAR TO PAN \u0026 ZOOM",
+          "x": 20,
+          "y": 178,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "UPGRADE BLADE [1 SP]",
+          "x": 48,
+          "y": 195,
+          "colorRgb": 724242,
+          "micro": true,
+          "bold": false,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "RESPEC",
+          "x": 277,
+          "y": 195,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 272,
+          "y": 10,
+          "w": 46,
+          "h": 16,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 322,
+          "y": 10,
+          "w": 16,
+          "h": 16,
+          "actionId": "close"
+        },
+        {
+          "x": 234,
+          "y": 36,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:cam_x:-26:-116:116"
+        },
+        {
+          "x": 247,
+          "y": 36,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:cam_y:-26:-90:90"
+        },
+        {
+          "x": 260,
+          "y": 36,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:cam_y:26:-90:90"
+        },
+        {
+          "x": 273,
+          "y": 36,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:cam_x:26:-116:116"
+        },
+        {
+          "x": 290,
+          "y": 36,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:zoom:-1:0:2"
+        },
+        {
+          "x": 303,
+          "y": 36,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:zoom:1:0:2"
+        },
+        {
+          "x": 319,
+          "y": 36,
+          "w": 12,
+          "h": 12,
+          "actionId": "set_state:cam_x\u003d0;set_state:cam_y\u003d0;set_state:zoom\u003d1"
+        },
+        {
+          "x": 165,
+          "y": 96,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dcore;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 165,
+          "y": 60,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dblade_1;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 119,
+          "y": 96,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dward_1;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 211,
+          "y": 96,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003drift_1;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 165,
+          "y": 126,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dwind_1;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 73,
+          "y": 96,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dward_2;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 257,
+          "y": 96,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003drift_2;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 20,
+          "y": 190,
+          "w": 144,
+          "h": 18,
+          "actionId": "step_state:blade_1:1:0:3;step_state:sp:-1:0:99;set_state:feedback\u003dBLADE MASTERY UPGRADED!;sound:minecraft:entity.player.levelup:0.6:1.3"
+        },
+        {
+          "x": 256,
+          "y": 190,
+          "w": 72,
+          "h": 18,
+          "actionId": "set_state:sp\u003d5;set_state:blade_1\u003d1;set_state:ward_1\u003d0;set_state:rift_1\u003d0;set_state:wind_1\u003d0;set_state:blade_2a\u003d0;set_state:blade_2b\u003d0;set_state:ward_2\u003d0;set_state:rift_2\u003d0;set_state:cam_x\u003d0;set_state:cam_y\u003d0;set_state:zoom\u003d1;set_state:feedback\u003dPOINTS REFUNDED;sound:minecraft:ui.button.click:0.5:0.9"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    },
+    "wide": {
+      "width": 552,
+      "height": 264,
+      "hideFooter": true,
+      "spriteCount": 290,
+      "texts": [
+        {
+          "text": "SKILL ASCENSION",
+          "x": 16,
+          "y": 10,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": true
+        },
+        {
+          "text": "SKILL POINTS: 5",
+          "x": 375,
+          "y": 15,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "COMPACT",
+          "x": 462,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "X",
+          "x": 524,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "VIEW: STANDARD",
+          "x": 20,
+          "y": 42,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "-",
+          "x": 307,
+          "y": 41,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "+",
+          "x": 320,
+          "y": 41,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "CORE",
+          "x": 172,
+          "y": 164,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "1/3",
+          "x": 175,
+          "y": 122,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/3",
+          "x": 125,
+          "y": 164,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/3",
+          "x": 225,
+          "y": 164,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/3",
+          "x": 175,
+          "y": 200,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/3",
+          "x": 133,
+          "y": 86,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/3",
+          "x": 217,
+          "y": 86,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/1",
+          "x": 77,
+          "y": 164,
+          "colorRgb": 6779536,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "0/1",
+          "x": 273,
+          "y": 164,
+          "colorRgb": 6779536,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "NODE INSPECTOR",
+          "x": 366,
+          "y": 46,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "BLADE MASTERY",
+          "x": 366,
+          "y": 64,
+          "colorRgb": 15247445,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "RANK: 1 / 3",
+          "x": 366,
+          "y": 78,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Hones melee strikes with +2",
+          "x": 366,
+          "y": 90,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "attack damage per rank and",
+          "x": 366,
+          "y": 100,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "unlocks Crimson Edge and Solar",
+          "x": 366,
+          "y": 110,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Cleave.",
+          "x": 366,
+          "y": 120,
+          "colorRgb": 12897504,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "CLICK ANY NODE TO INSPECT OR USE THE",
+          "x": 366,
+          "y": 170,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "TOOLBAR TO PAN \u0026 ZOOM",
+          "x": 366,
+          "y": 177,
+          "colorRgb": 15247445,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "UPGRADE [1 SP]",
+          "x": 403,
+          "y": 202,
+          "colorRgb": 724242,
+          "micro": false,
+          "bold": true,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "RESPEC ALL POINTS",
+          "x": 408,
+          "y": 228,
+          "colorRgb": 16054010,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 448,
+          "y": 10,
+          "w": 62,
+          "h": 16,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 516,
+          "y": 10,
+          "w": 20,
+          "h": 16,
+          "actionId": "close"
+        },
+        {
+          "x": 248,
+          "y": 39,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:cam_x:-28:-122:122"
+        },
+        {
+          "x": 261,
+          "y": 39,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:cam_y:-28:-98:98"
+        },
+        {
+          "x": 274,
+          "y": 39,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:cam_y:28:-98:98"
+        },
+        {
+          "x": 287,
+          "y": 39,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:cam_x:28:-122:122"
+        },
+        {
+          "x": 304,
+          "y": 39,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:zoom:-1:0:2"
+        },
+        {
+          "x": 317,
+          "y": 39,
+          "w": 12,
+          "h": 12,
+          "actionId": "step_state:zoom:1:0:2"
+        },
+        {
+          "x": 333,
+          "y": 39,
+          "w": 12,
+          "h": 12,
+          "actionId": "set_state:cam_x\u003d0;set_state:cam_y\u003d0;set_state:zoom\u003d1"
+        },
+        {
+          "x": 173,
+          "y": 144,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dcore;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 173,
+          "y": 102,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dblade_1;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 123,
+          "y": 144,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dward_1;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 223,
+          "y": 144,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003drift_1;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 173,
+          "y": 180,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dwind_1;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 131,
+          "y": 66,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dblade_2a;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 215,
+          "y": 66,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dblade_2b;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 75,
+          "y": 144,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003dward_2;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 271,
+          "y": 144,
+          "w": 18,
+          "h": 18,
+          "actionId": "set_state:selected\u003drift_2;sound:minecraft:ui.button.click:0.45:1.25"
+        },
+        {
+          "x": 366,
+          "y": 196,
+          "w": 162,
+          "h": 20,
+          "actionId": "step_state:blade_1:1:0:3;step_state:sp:-1:0:99;set_state:feedback\u003dBLADE MASTERY UPGRADED!;sound:minecraft:entity.player.levelup:0.6:1.3"
+        },
+        {
+          "x": 366,
+          "y": 222,
+          "w": 162,
+          "h": 20,
+          "actionId": "set_state:sp\u003d5;set_state:blade_1\u003d1;set_state:ward_1\u003d0;set_state:rift_1\u003d0;set_state:wind_1\u003d0;set_state:blade_2a\u003d0;set_state:blade_2b\u003d0;set_state:ward_2\u003d0;set_state:rift_2\u003d0;set_state:cam_x\u003d0;set_state:cam_y\u003d0;set_state:zoom\u003d1;set_state:feedback\u003dALL SKILL POINTS REFUNDED;sound:minecraft:ui.button.click:0.5:0.9"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    }
+  },
+  "demo_rpg_quest": {
+    "compact": {
+      "width": 348,
+      "height": 224,
+      "hideFooter": true,
+      "spriteCount": 23,
+      "texts": [
+        {
+          "text": "OBSIDIAN TRIAL",
+          "x": 14,
+          "y": 10,
+          "colorRgb": 16107107,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": true
+        },
+        {
+          "text": "WIDE",
+          "x": 285,
+          "y": 14,
+          "colorRgb": 16446435,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "X",
+          "x": 328,
+          "y": 14,
+          "colorRgb": 16446435,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "QUEST BRIEFING",
+          "x": 26,
+          "y": 38,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AUDIO \u0026 WAGER",
+          "x": 220,
+          "y": 38,
+          "colorRgb": 10654072,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "CONTRACT BRIEFING",
+          "x": 20,
+          "y": 61,
+          "colorRgb": 16107107,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Clear the vanguard roaming outside the Obsidian Citadel",
+          "x": 20,
+          "y": 72,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "gates. Return to Commander Leonhart once three targets",
+          "x": 20,
+          "y": 82,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "fal",
+          "x": 20,
+          "y": 92,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "OBJECTIVE",
+          "x": 20,
+          "y": 121,
+          "colorRgb": 15250516,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "- Defeat 3 Undead Scouts",
+          "x": 20,
+          "y": 133,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WAGER BONUS: 250G",
+          "x": 20,
+          "y": 147,
+          "colorRgb": 16107107,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "STATUS: AVAILABLE",
+          "x": 20,
+          "y": 160,
+          "colorRgb": 14207666,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "REWARDS",
+          "x": 186,
+          "y": 121,
+          "colorRgb": 16107107,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "- Iron Sword x1",
+          "x": 186,
+          "y": 133,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "- Emeralds x5",
+          "x": 186,
+          "y": 145,
+          "colorRgb": 6736254,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "- Guild Rep +20 PT",
+          "x": 186,
+          "y": 157,
+          "colorRgb": 15250516,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ACCEPT THIS CONTRACT TO BEGIN THE TRIAL",
+          "x": 88,
+          "y": 181,
+          "colorRgb": 16107107,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ACCEPT CONTRACT",
+          "x": 40,
+          "y": 200,
+          "colorRgb": 1314827,
+          "micro": false,
+          "bold": true,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "NOT NOW",
+          "x": 237,
+          "y": 200,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 272,
+          "y": 10,
+          "w": 46,
+          "h": 16,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 322,
+          "y": 10,
+          "w": 16,
+          "h": 16,
+          "actionId": "close"
+        },
+        {
+          "x": 12,
+          "y": 33,
+          "w": 160,
+          "h": 18,
+          "actionId": "set_state:tab\u003dbriefing"
+        },
+        {
+          "x": 176,
+          "y": 33,
+          "w": 160,
+          "h": 18,
+          "actionId": "set_state:tab\u003doptions"
+        },
+        {
+          "x": 12,
+          "y": 194,
+          "w": 158,
+          "h": 20,
+          "actionId": "set_state:quest_state\u003daccepted;set_state:status_msg\u003dCONTRACT ACCEPTED - GOOD HUNTING!;sound:minecraft:entity.player.levelup:0.6:1.25;actionbar:\u003cgold\u003eQuest accepted: Obsidian Trial\u003c/gold\u003e"
+        },
+        {
+          "x": 178,
+          "y": 194,
+          "w": 158,
+          "h": 20,
+          "actionId": "close"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    },
+    "wide": {
+      "width": 552,
+      "height": 264,
+      "hideFooter": true,
+      "spriteCount": 26,
+      "texts": [
+        {
+          "text": "OBSIDIAN CITADEL TRIAL",
+          "x": 16,
+          "y": 10,
+          "colorRgb": 16107107,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": true
+        },
+        {
+          "text": "COMPACT",
+          "x": 462,
+          "y": 14,
+          "colorRgb": 16446435,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "X",
+          "x": 524,
+          "y": 14,
+          "colorRgb": 16446435,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "QUEST BRIEFING",
+          "x": 28,
+          "y": 41,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AUDIO \u0026 WAGER",
+          "x": 222,
+          "y": 41,
+          "colorRgb": 10654072,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "SUBJUGATION",
+          "x": 67,
+          "y": 68,
+          "colorRgb": 16107107,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "DIFFICULTY",
+          "x": 24,
+          "y": 118,
+          "colorRgb": 14207666,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "★★★☆☆",
+          "x": 132,
+          "y": 118,
+          "colorRgb": 16107107,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "CLIENT",
+          "x": 24,
+          "y": 134,
+          "colorRgb": 14207666,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "LEONHART",
+          "x": 123,
+          "y": 134,
+          "colorRgb": 16446435,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WAGER",
+          "x": 24,
+          "y": 150,
+          "colorRgb": 14207666,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "250G",
+          "x": 142,
+          "y": 150,
+          "colorRgb": 6736254,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "STATUS",
+          "x": 24,
+          "y": 166,
+          "colorRgb": 14207666,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AVAILABLE",
+          "x": 118,
+          "y": 166,
+          "colorRgb": 15250516,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "MISSION BRIEFING",
+          "x": 190,
+          "y": 67,
+          "colorRgb": 16107107,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Clear the undead vanguard prowling outside the Obsidian",
+          "x": 190,
+          "y": 78,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "Citadel gates. Report back to Commander Leonhart once",
+          "x": 190,
+          "y": 88,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "three scouts fall.",
+          "x": 190,
+          "y": 98,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "OBJECTIVES",
+          "x": 190,
+          "y": 129,
+          "colorRgb": 15250516,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "- Defeat 3 Scouts",
+          "x": 190,
+          "y": 141,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "- Report to Leonhart",
+          "x": 190,
+          "y": 153,
+          "colorRgb": 14207666,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "AREA: OUTPOST",
+          "x": 190,
+          "y": 167,
+          "colorRgb": 8023128,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "REWARDS",
+          "x": 356,
+          "y": 129,
+          "colorRgb": 16107107,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "- Iron Sword x1",
+          "x": 356,
+          "y": 141,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "- 5 Emeralds + 250G",
+          "x": 356,
+          "y": 153,
+          "colorRgb": 6736254,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "- Guild Rep +20 PT",
+          "x": 356,
+          "y": 165,
+          "colorRgb": 15250516,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ACCEPT THIS CONTRACT TO BEGIN THE TRIAL",
+          "x": 14,
+          "y": 230,
+          "colorRgb": 16107107,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "ACCEPT QUEST",
+          "x": 219,
+          "y": 230,
+          "colorRgb": 1314827,
+          "micro": false,
+          "bold": true,
+          "shadow": false,
+          "large": false
+        },
+        {
+          "text": "DECLINE",
+          "x": 405,
+          "y": 230,
+          "colorRgb": 16446435,
+          "micro": false,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 448,
+          "y": 10,
+          "w": 62,
+          "h": 16,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 516,
+          "y": 10,
+          "w": 20,
+          "h": 16,
+          "actionId": "close"
+        },
+        {
+          "x": 14,
+          "y": 36,
+          "w": 160,
+          "h": 18,
+          "actionId": "set_state:tab\u003dbriefing"
+        },
+        {
+          "x": 178,
+          "y": 36,
+          "w": 160,
+          "h": 18,
+          "actionId": "set_state:tab\u003doptions"
+        },
+        {
+          "x": 180,
+          "y": 224,
+          "w": 158,
+          "h": 20,
+          "actionId": "set_state:quest_state\u003daccepted;set_state:status_msg\u003dCONTRACT ACCEPTED - GOOD HUNTING!;sound:minecraft:entity.player.levelup:0.6:1.25;actionbar:\u003cgold\u003eQuest accepted: Obsidian Citadel Trial\u003c/gold\u003e"
+        },
+        {
+          "x": 346,
+          "y": 224,
+          "w": 158,
+          "h": 20,
+          "actionId": "close"
+        }
+      ],
+      "inputCount": 0,
+      "itemBodyCount": 0,
+      "submitButtonCount": 0
+    }
+  },
+  "demo_form": {
+    "compact": {
+      "width": 348,
+      "height": 88,
+      "hideFooter": true,
+      "spriteCount": 7,
+      "texts": [
+        {
+          "text": "\u003c HUB",
+          "x": 30,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "NATIVE FORM DEMO",
+          "x": 80,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "WIDE",
+          "x": 271,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "FILL FIELDS \u0026 SUBMIT BELOW",
+          "x": 114,
+          "y": 54,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 14,
+          "y": 10,
+          "w": 54,
+          "h": 18,
+          "actionId": "back"
+        },
+        {
+          "x": 252,
+          "y": 10,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 316,
+          "y": 10,
+          "w": 18,
+          "h": 18,
+          "actionId": "close"
+        }
+      ],
+      "inputCount": 4,
+      "itemBodyCount": 1,
+      "submitButtonCount": 2
+    },
+    "wide": {
+      "width": 552,
+      "height": 96,
+      "hideFooter": true,
+      "spriteCount": 7,
+      "texts": [
+        {
+          "text": "\u003c HUB",
+          "x": 30,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "NATIVE FORM DEMO",
+          "x": 80,
+          "y": 14,
+          "colorRgb": 16054010,
+          "micro": false,
+          "bold": true,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "NATIVE MINECRAFT INPUTS \u0026 ITEM BODY",
+          "x": 196,
+          "y": 16,
+          "colorRgb": 9213618,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "COMPACT",
+          "x": 468,
+          "y": 16,
+          "colorRgb": 5032432,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        },
+        {
+          "text": "FILL FIELDS \u0026 SUBMIT BELOW",
+          "x": 216,
+          "y": 59,
+          "colorRgb": 12897504,
+          "micro": true,
+          "bold": false,
+          "shadow": true,
+          "large": false
+        }
+      ],
+      "hitboxes": [
+        {
+          "x": 14,
+          "y": 10,
+          "w": 54,
+          "h": 18,
+          "actionId": "back"
+        },
+        {
+          "x": 456,
+          "y": 10,
+          "w": 58,
+          "h": 18,
+          "actionId": "toggle_viewport"
+        },
+        {
+          "x": 520,
+          "y": 10,
+          "w": 18,
+          "h": 18,
+          "actionId": "close"
+        }
+      ],
+      "inputCount": 4,
+      "itemBodyCount": 1,
+      "submitButtonCount": 2
+    }
+  }
+}

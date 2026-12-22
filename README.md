@@ -7,6 +7,20 @@ DialogUI is a 2D dialog UI engine for Paper servers. It renders custom full-scre
 
 Read the full documentation at [itskua.gitbook.io/dialogui](https://itskua.gitbook.io/dialogui/).
 
+## DialogUI Studio (Interactive Web Preview & Visual Builder)
+
+DialogUI ships a zero-backend static web studio in [`web/`](web/) (auto-deployed via [`.github/workflows/pages.yml`](.github/workflows/pages.yml)) with exact 1:1 Java ↔ Web rendering parity:
+
+- **Live YAML Editor** with schema-driven CodeMirror autocomplete, hover docs, inline `$token` swatches, and live linter squiggles matching `/dialogui validate`.
+- **Two-Way Visual Canvas Builder** — toggle **Build** mode to click-select elements (jumping directly to their YAML node), drag-move with 4px/8px snap guides, and drag-resize `width`/`height` live in YAML.
+- **Visual `$token` Theme Builder** — live-edit custom palettes and export drop-in `plugins/DialogUI/themes/<id>.yml` files.
+- **Mojang Vanilla Asset Loader (`MC Assets`)** — fetches `ascii.png`, vanilla item/block textures, and GUI sprites directly in the browser from Mojang's CDN and caches them in IndexedDB.
+- **Live Server Dev Bridge (`/dialogui dev start`)** — opt-in, localhost-only WebSocket bridge with one-time session tokens to hot-reload menus directly onto your in-game Minecraft client in under 1 second.
+
+```bash
+cd web && npm install && npm run dev
+```
+
 ## What DialogUI does
 
 - Ships universal Java 21 JARs for `DialogUI` and `DialogUI-Skript` that run on Paper 1.21.11 through 26.4 on Java 21 or newer. The repository builds with Gradle 9.9.4 using shared conventions in `build-logic/` and the `gradle/libs.versions.toml` version catalog. `testAll` runs the Paper 1.21.11 / JDK 21 suite, `testPaper26All` runs the suite on JDK 25 against Paper 26.3 using the exact compiled Java 21 JAR, and `verifyAbi` checks bytecode major version `65` and Paper 26.3 / Adventure 5.2.0 ABI resolution.

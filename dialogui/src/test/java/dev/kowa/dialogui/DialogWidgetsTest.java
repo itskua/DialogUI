@@ -6,6 +6,7 @@ import dev.kowa.dialogui.canvas.PixelCanvas;
 import dev.kowa.dialogui.menu.YamlMenu;
 import dev.kowa.dialogui.menu.widget.DropdownWidget;
 import dev.kowa.dialogui.menu.widget.ModalWidget;
+import dev.kowa.dialogui.menu.widget.WidgetSupport;
 import dev.kowa.dialogui.pack.DialogFonts;
 import dev.kowa.dialogui.pack.ResourcePackBuilder;
 import dev.kowa.dialogui.pack.SpriteAtlas;
@@ -1091,9 +1092,11 @@ class DialogWidgetsTest {
         assertCanvasInvariants(dupCanvas);
         long wtFillCount = dupBuilt.atlas().allSprites().keySet().stream().filter(k -> k.equals("wt_f_36x36")).count();
         long wtBorderCount = dupBuilt.atlas().allSprites().keySet().stream().filter(k -> k.equals("wt_b_36x36")).count();
+        long wt9Count = dupBuilt.atlas().allSprites().keySet().stream().filter(k -> k.startsWith("wt9_")).count();
         long hitCount = dupBuilt.atlas().allSprites().keySet().stream().filter(k -> k.startsWith("hit_36x36")).count();
         assertEquals(1, wtFillCount, "Identical widget boxes must share one tintable fill mask");
         assertEquals(1, wtBorderCount, "Identical widget boxes must share one tintable border mask");
+        assertTrue(wt9Count >= 9, "Universal 9-slice icon set (wt9_*) must be registered for zero-reload live edits");
         assertEquals(1, hitCount, "Identical widget hitboxes must share one transparent hitbox sprite");
         List<String> guiPngs = zipEntries(dupBuilt.zipBytes()).keySet().stream()
             .filter(n -> n.startsWith("assets/dialogui/textures/gui/") && n.endsWith(".png")).toList();

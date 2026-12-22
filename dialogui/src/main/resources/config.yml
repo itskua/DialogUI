@@ -14,21 +14,41 @@ theme: obsidian_cyan
 
 pack:
   # Hosting mode:
-  #   auto     — Automatically hooks into Nexo if installed; otherwise uses the built-in embedded HTTP server
-  #   nexo     — Always merge DialogUI's unified pack into Nexo (falls back to embedded if Nexo is absent)
-  #   embedded — Always host via DialogUI's built-in virtual-thread HTTP server
-  #   external — Send the custom URL below without starting an embedded HTTP server
-  #   none     — Only export plugins/DialogUI/pack/dialogui-pack.zip for manual merging
+  #   auto        — Automatically hooks into Nexo / ItemsAdder / Oraxen / CraftEngine if installed; otherwise embedded HTTP
+  #   nexo        — Merge DialogUI's unified pack into Nexo
+  #   itemsadder  — Sync DialogUI's unified pack into ItemsAdder/contents/dialogui/resourcepack/
+  #   oraxen      — Sync DialogUI's unified pack into Oraxen/pack/
+  #   craftengine — Sync DialogUI's unified pack into CraftEngine/resources/dialogui/resourcepack/
+  #   s3          — Upload content-addressed <sha1>.zip directly to Cloudflare R2 / AWS S3 / Backblaze B2 via HTTPS (AWS SigV4)
+  #   embedded    — Always host via DialogUI's built-in virtual-thread HTTP server
+  #   external    — Send the custom URL below without starting an embedded HTTP server
+  #   none        — Only export plugins/DialogUI/pack/dialogui-pack.zip for manual merging
   hosting: auto
   url: "http://127.0.0.1:8765/{sha1}.zip"
   bind: "0.0.0.0"
   port: 8765
   send-on-join: true
+  # When to deliver the pack:
+  #   after_join   — Send in PlayerJoinEvent (default, backward compatible)
+  #   before_world — Send during Paper's configuration phase before the player spawns (zero missing-glyph flash)
+  send-when: after_join
+  # If true, players who decline the DialogUI resource pack will be disconnected by the client.
+  required: false
   prompt-message: "Load the DialogUI custom UI resource pack"
   # Multi-version 1.21.11-26.4 chrome & versioned overlays (oath_v75 / oath_v97)
   disable-menu-blur: true
   transparent-menu-backdrop: true
   include-chrome-shaders: true
+  # S3 / Cloudflare R2 / Backblaze B2 HTTPS upload settings (used when pack.hosting: s3)
+  s3:
+    endpoint: ""
+    bucket: ""
+    region: "auto"
+    access-key: ""
+    secret-key: ""
+    key-prefix: "dialogui/"
+    public-url: ""
+    path-style: true
 
 cache:
   prewarm: true
@@ -37,3 +57,30 @@ cache:
 clicks:
   # Minimum milliseconds between non-close clicks per player (<= 0 disables rate limiting)
   min-interval-ms: 50
+
+sounds:
+  # Optional default sound played on non-close clicks (e.g. "minecraft:ui.button.click 0.5 1.0"). Leave blank to disable.
+  # Override per theme or per menu (default-click-sound), or suppress per hitbox with "sound:none".
+  default-click: ""
+  # Optional default sound played when a menu opens (e.g. "minecraft:ui.toast.in 0.6 1.2"). Leave blank to disable.
+  default-open: ""
+
+join-gate:
+  # Optional pre-join configuration gate (Paper AsyncPlayerConnectionConfigureEvent).
+  # Displays a DialogUI menu during the configuration phase before the player spawns.
+  enabled: false
+  menu: ""
+  timeout-seconds: 60
+  kick-message: "You must complete the server onboarding dialog to join."
+  accept-actions: ["accept", "confirm", "continue"]
+  deny-actions: ["deny", "decline", "reject"]
+  once-per-player: true
+
+dev:
+  # Opt-in live file watcher for menus/, themes/, partials/, and lang/ (ideal for local dev).
+  watch-files: false
+  watch-debounce-ms: 300
+
+lang:
+  # Default fallback locale loaded from plugins/DialogUI/lang/<locale>.yml (e.g. en_us.yml, es_es.yml)
+  default-locale: en_us
