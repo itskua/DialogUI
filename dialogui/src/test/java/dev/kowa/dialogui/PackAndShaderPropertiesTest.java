@@ -232,10 +232,12 @@ class PackAndShaderPropertiesTest {
             assertTrue(v75.startsWith("#version 330"), "v75 missing #version 330 in " + sf);
             assertFalse(v75.contains("GL_ARB_separate_shader_objects"), "v75 must not require GL_ARB_separate_shader_objects in " + sf);
             assertFalse(v75.contains("layout(location"), "v75 must not use layout(location) varyings in " + sf);
+            assertFalse(v75.contains("#include <"), "v75 must not use #include in " + sf);
 
             assertTrue(v97.startsWith("#version 330"), "v97 missing #version 330 in " + sf);
             assertTrue(v97.contains("#extension GL_ARB_separate_shader_objects : require"), "v97 missing ARB extension in " + sf);
             assertTrue(v97.contains("layout(location = 0)"), "v97 missing explicit layout(location = 0) in " + sf);
+            assertFalse(v97.contains("#moj_import"), "v97 (MC 26.3+ RenderPearl) must use #include, never #moj_import, in " + sf);
         }
 
         String v75Blur = new String(entries.get("oath_v75/assets/minecraft/shaders/post/box_blur.fsh"), StandardCharsets.UTF_8);

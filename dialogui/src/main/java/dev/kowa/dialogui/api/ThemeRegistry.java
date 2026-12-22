@@ -24,7 +24,10 @@ import java.util.stream.Stream;
  */
 public final class ThemeRegistry {
 
+    public record ThemeSounds(String defaultClickSound, String defaultOpenSound) {}
+
     private final ConcurrentHashMap<String, ThemePalette> themes = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, ThemeSounds> themeSounds = new ConcurrentHashMap<>();
     private volatile String defaultThemeId = ThemePalette.defaultTheme().id();
 
     public ThemeRegistry() {
@@ -56,6 +59,20 @@ public final class ThemeRegistry {
     public ThemePalette getOrDefault(String id) {
         ThemePalette palette = getOrNull(id);
         return palette != null ? palette : defaultTheme();
+    }
+
+    /** Returns the optional default click sound configured by theme {@code id}, or {@code null}. */
+    public String defaultClickSound(String id) {
+        String normalized = ThemePalette.normalizeId(id);
+        ThemeSounds s = normalized.isEmpty() ? null : themeSounds.get(normalized);
+        return s == null ? null : s.defaultClickSound();
+    }
+
+    /** Returns the optional default open sound configured by theme {@code id}, or {@code null}. */
+    public String defaultOpenSound(String id) {
+        String normalized = ThemePalette.normalizeId(id);
+        ThemeSounds s = normalized.isEmpty() ? null : themeSounds.get(normalized);
+        return s == null ? null : s.defaultOpenSound();
     }
 
     public boolean contains(String id) {
@@ -159,6 +176,11 @@ public final class ThemeRegistry {
                 ThemePalette palette = ThemePalette.fromConfig(cfg, id, base);
                 if (palette == null) continue;
                 themes.put(palette.id(), palette);
+                String clickSnd = firstNonBlank(cfg.getString("default-click-sound"), cfg.getString("click-sound"), cfg.getString("sounds.default-click"));
+                String openSnd = firstNonBlank(cfg.getString("default-open-sound"), cfg.getString("open-sound"), cfg.getString("sounds.default-open"));
+                if (clickSnd != null || openSnd != null) {
+                    themeSounds.put(palette.id(), new ThemeSounds(clickSnd, openSnd));
+                }
                 loaded++;
             } catch (Exception ex) {
                 warn(logger, "Failed loading theme " + fileName + ": " + ex.getMessage());
@@ -182,7 +204,15 @@ public final class ThemeRegistry {
 
     private void seedBuiltIns() {
         themes.clear();
+        themeSounds.clear();
         for (ThemePalette palette : ThemePalette.BUILT_INS) themes.put(palette.id(), palette);
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) return v.trim();
+        }
+        return null;
     }
 
     private void restoreDefault(String previousDefault) {

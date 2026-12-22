@@ -11,7 +11,7 @@ version = modVersion
 tasks.named<ProcessResources>("processResources") {
     inputs.property("apiVersion", "1.21.11")
     inputs.property("pluginVersion", modVersion)
-    filesMatching("plugin.yml") {
+    filesMatching(listOf("plugin.yml", "paper-plugin.yml")) {
         expand(
             "apiVersion" to "1.21.11",
             "pluginVersion" to modVersion,

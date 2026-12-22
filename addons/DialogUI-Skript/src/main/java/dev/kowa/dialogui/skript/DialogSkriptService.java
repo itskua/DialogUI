@@ -119,7 +119,7 @@ public final class DialogSkriptService {
             throw new IllegalArgumentException("Could not compile DialogUI menu '" + menu.id() + "': " + ex.getMessage(), ex);
         }
         DialogEngine engine = DialogUI.engine();
-        DialogEngine.MenuRenderer renderer = ctx -> yaml.render(ctx.atlas(), ctx.state());
+        DialogEngine.MenuRenderer renderer = ctx -> yaml.render(ctx.atlas(), ctx.state(), ctx.player());
         DialogEngine.FallbackRenderer fallback = new NativeFallback(menu);
         if (yaml.refreshTicks() > 0) {
             engine.registerLiveMenu(plugin, menu.id(), yaml.refreshTicks(), renderer, null, fallback, null, menu.stateDefaults(), menu.hideFooter());
@@ -173,6 +173,34 @@ public final class DialogSkriptService {
 
     public void open(Player player, String menuId, Map<String, Object> state) {
         DialogUI.engine().open(player, menuId, state == null ? null : new LinkedHashMap<>(state));
+    }
+
+    public void pushMenu(Player player, String menuId, Map<String, Object> state) {
+        DialogUI.engine().pushMenu(player, menuId, state == null ? null : new LinkedHashMap<>(state));
+    }
+
+    public boolean popMenu(Player player) {
+        return DialogUI.engine().popMenu(player);
+    }
+
+    public boolean runAction(Player player, String actionChain) {
+        return DialogUI.engine().runAction(player, actionChain);
+    }
+
+    public boolean setElementText(Player player, String elementId, String text) {
+        return DialogUI.engine().setElementText(player, elementId, text);
+    }
+
+    public boolean setElementVisible(Player player, String elementId, boolean visible) {
+        return DialogUI.engine().setElementVisible(player, elementId, visible);
+    }
+
+    public boolean setElementColor(Player player, String elementId, String color) {
+        return DialogUI.engine().setElementColor(player, elementId, color);
+    }
+
+    public boolean clearElementOverride(Player player, String elementId) {
+        return DialogUI.engine().clearElementOverride(player, elementId);
     }
 
     public void close(Player player) {

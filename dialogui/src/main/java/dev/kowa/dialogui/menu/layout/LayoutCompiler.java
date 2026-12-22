@@ -90,6 +90,11 @@ public final class LayoutCompiler {
             case "button" -> 20;
             case "toggle", "stepper", "slider", "segmented", "tabs", "pager", "dropdown" -> 18;
             case "graph", "skill_tree" -> 140;
+            case "scroll_list" -> 104;
+            case "radial_ring" -> Math.max(24, num(child, "size", 48));
+            case "sparkline" -> 36;
+            case "radar_chart" -> Math.max(64, num(child, "size", 110));
+            case "map_view" -> Math.max(32, num(child, "height", 100));
             case "checkbox" -> 16;
             case "radio" -> estimateRadioHeight(child);
             case "toast" -> 20;
@@ -333,6 +338,8 @@ public final class LayoutCompiler {
         box.put("fill", surface);
         box.put("border", border);
         box.put("sheen", sheen);
+        String effect = nonBlankTrimmed(el.get("effect"));
+        if (effect != null) box.put("effect", effect);
         if (action != null) box.put("action", action);
         if (tooltip != null) box.put("tooltip", tooltip);
         if (outerWhen != null) box.put("when", outerWhen);

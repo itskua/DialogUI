@@ -1,15 +1,21 @@
 package dev.kowa.dialogui;
 
 import dev.kowa.dialogui.api.ActionHandler;
+import dev.kowa.dialogui.api.DataSourceProvider;
 import dev.kowa.dialogui.api.DialogEngine;
+import dev.kowa.dialogui.api.DialogMenuBuilder;
+import dev.kowa.dialogui.api.MapWaypoint;
 import dev.kowa.dialogui.api.MenuOptions;
 import dev.kowa.dialogui.api.PlaceholderProvider;
+import dev.kowa.dialogui.canvas.PixelCanvas;
 import dev.kowa.dialogui.pack.host.PackHostFactory;
 import io.papermc.paper.dialog.Dialog;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
+import java.awt.image.BufferedImage;
+import java.util.Collection;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -60,9 +66,13 @@ public final class DialogUI {
     public static void registerPrewarmer(Plugin owner, String ns, Runnable r) { engine().registerPrewarmer(owner, ns, r); }
     public static boolean unregisterPrewarmer(String id) { return engine().unregisterPrewarmer(id); }
 
+    public static DialogMenuBuilder menu(String id) { return engine().menu(id); }
+
     public static void seedMenuYaml(Plugin owner, String res, String file) { engine().seedMenuYaml(owner, res, file); }
     public static void open(Player p, String menuId) { engine().open(p, menuId); }
     public static void open(Player p, String menuId, Map<String, Object> state) { engine().open(p, menuId, state); }
+    public static void open(Iterable<? extends Player> players, String menuId) { engine().open(players, menuId); }
+    public static void open(Iterable<? extends Player> players, String menuId, Map<String, Object> state) { engine().open(players, menuId, state); }
     public static void open(Player p, Dialog dialog) { engine().open(p, dialog); }
     public static void openLive(Player p, String menuId) { engine().openLive(p, menuId); }
     public static void openLive(Player p, String menuId, Map<String, Object> state) { engine().openLive(p, menuId, state); }
@@ -73,12 +83,26 @@ public final class DialogUI {
     public static void clearHistory(Player p) { engine().clearHistory(p); }
     public static int historyDepth(Player p) { return engine().historyDepth(p); }
     public static void close(Player p) { engine().close(p); }
+    public static void close(Iterable<? extends Player> players) { engine().close(players); }
+    public static boolean closeIfOpen(Player p, String menuId) { return engine().closeIfOpen(p, menuId); }
+    public static int closeIfOpen(Iterable<? extends Player> players, String menuId) { return engine().closeIfOpen(players, menuId); }
 
     public static String activeMenuId(Player p) { return engine().activeMenuId(p); }
+    public static DialogEngine.DialogSession session(Player p) { return engine().session(p); }
     public static Map<String, Object> sessionState(Player p) { return engine().sessionState(p); }
     public static boolean setSessionState(Player p, String key, Object value) { return engine().setSessionState(p, key, value); }
     public static boolean updateState(Player p, Map<String, Object> updates) { return engine().updateState(p, updates); }
     public static boolean removeSessionState(Player p, String key) { return engine().removeSessionState(p, key); }
+    public static boolean runAction(Player p, String actionChain) { return engine().runAction(p, actionChain); }
+    public static boolean setElementText(Player p, String elementId, String text) { return engine().setElementText(p, elementId, text); }
+    public static boolean setElementVisible(Player p, String elementId, boolean visible) { return engine().setElementVisible(p, elementId, visible); }
+    public static boolean setElementColor(Player p, String elementId, String colorHexOrToken) { return engine().setElementColor(p, elementId, colorHexOrToken); }
+    public static boolean clearElementOverride(Player p, String elementId) { return engine().clearElementOverride(p, elementId); }
+    public static Object getGlobalState(String key) { return engine().getGlobalState(key); }
+    public static int setGlobalState(String key, Object value) { return engine().setGlobalState(key, value); }
+    public static int clearGlobalState(String key) { return engine().clearGlobalState(key); }
+    public static Object getPlayerVar(Player p, String key) { return engine().getPlayerVar(p, key); }
+    public static Object setPlayerVar(Player p, String key, Object value) { return engine().setPlayerVar(p, key, value); }
     public static boolean refreshActive(Player p) { return engine().refreshActive(p); }
     public static int broadcastRefresh(String menuId) { return engine().broadcastRefresh(menuId); }
     public static boolean canOpenViaCommand(CommandSender sender, String menuId) { return engine().canOpenViaCommand(sender, menuId); }
@@ -100,6 +124,17 @@ public final class DialogUI {
     public static void registerPlaceholder(String key, PlaceholderProvider provider) { engine().registerPlaceholder(key, provider); }
     public static void registerPlaceholder(Plugin owner, String key, PlaceholderProvider provider) { engine().registerPlaceholder(owner, key, provider); }
     public static boolean unregisterPlaceholder(String key) { return engine().unregisterPlaceholder(key); }
+
+    public static void registerDataSource(String id, DataSourceProvider provider) { engine().registerDataSource(id, provider); }
+    public static void registerDataSource(Plugin owner, String id, DataSourceProvider provider) { engine().registerDataSource(owner, id, provider); }
+    public static boolean unregisterDataSource(String id) { return engine().unregisterDataSource(id); }
+
+    public static void addWaypoint(MapWaypoint waypoint) { engine().addWaypoint(waypoint); }
+    public static boolean removeWaypoint(String id) { return engine().removeWaypoint(id); }
+    public static void clearWaypoints() { engine().clearWaypoints(); }
+    public static Collection<MapWaypoint> waypoints() { return engine().waypoints(); }
+    public static PixelCanvas showImage(Player player, BufferedImage image) { return engine().showImage(player, image); }
+    public static PixelCanvas showImage(Player player, String title, BufferedImage image) { return engine().showImage(player, title, image); }
 
     public static boolean unregisterMenu(String id) { return engine().unregisterMenu(id); }
     public static int unregisterAll(Plugin owner) { return engine().unregisterAll(owner); }

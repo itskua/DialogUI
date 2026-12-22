@@ -320,7 +320,6 @@ public final class GraphWidget implements Widget {
             int[] iconYs = new int[count];
             for (int i = 0; i < count; i++) iconYs[i] = firstGridY + i * GRID_Y_STEP;
             atlas.registerIconYs(iconYs);
-            // Node themed boxes are <= 24x24 icons; registering once shares the icon atlas across bound Y rows.
             WidgetSupport.registerThemedBox(atlas, nodeSize, nodeSize, firstGridY);
 
             int maxHitY = Math.min(maxY, vy + vh - nodeSize);

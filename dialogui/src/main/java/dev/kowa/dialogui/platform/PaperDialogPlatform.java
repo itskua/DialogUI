@@ -1,6 +1,7 @@
 package dev.kowa.dialogui.platform;
 
 import dev.kowa.dialogui.api.DialogTheme;
+import dev.kowa.dialogui.api.dialog.DialogAfterAction;
 import dev.kowa.dialogui.api.dialog.DialogButtonSpec;
 import dev.kowa.dialogui.api.dialog.DialogInputSpec;
 import dev.kowa.dialogui.api.dialog.DialogTypeSpec;
@@ -24,6 +25,7 @@ import io.papermc.paper.registry.data.dialog.type.DialogType;
 import io.papermc.paper.registry.data.dialog.type.MultiActionType;
 import net.kyori.adventure.nbt.api.BinaryTagHolder;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -123,10 +125,12 @@ public final class PaperDialogPlatform implements DialogPlatform {
                 }
             }
 
+            boolean pause = canvas.pause();
+            DialogBase.DialogAfterAction afterAction = toPaperAfterAction(canvas.afterAction(), pause);
             DialogBase.Builder baseBuilder = DialogBase.builder(canvas.title() == null ? Component.empty() : canvas.title())
-                .canCloseWithEscape(true)
-                .pause(false)
-                .afterAction(DialogBase.DialogAfterAction.NONE)
+                .canCloseWithEscape(canvas.canCloseWithEscape())
+                .pause(pause)
+                .afterAction(afterAction)
                 .body(bodies);
             if (canvas.externalTitle() != null) baseBuilder.externalTitle(canvas.externalTitle());
             if (!inputs.isEmpty()) baseBuilder.inputs(inputs);
@@ -148,7 +152,7 @@ public final class PaperDialogPlatform implements DialogPlatform {
                 RegistrySet<Dialog> set = RegistrySet.valueSet(RegistryKey.DIALOG, allDialogs);
                 ActionButton exitBtn;
                 if (list.exitLabel() != null) exitBtn = customExit(list.exitLabel(), list.exitWidth());
-                else exitBtn = hideFooter ? hiddenExit() : visibleExit();
+                else exitBtn = hideFooter ? null : visibleExit();
                 type = DialogType.dialogList(set)
                     .columns(list.columns())
                     .buttonWidth(list.buttonWidth())
@@ -157,7 +161,7 @@ public final class PaperDialogPlatform implements DialogPlatform {
             } else if (dialogType instanceof DialogTypeSpec.ServerLinks links) {
                 ActionButton exitBtn;
                 if (links.exitLabel() != null) exitBtn = customExit(links.exitLabel(), links.exitWidth());
-                else exitBtn = hideFooter ? hiddenExit() : visibleExit();
+                else exitBtn = hideFooter ? null : visibleExit();
                 type = DialogType.serverLinks(exitBtn, links.columns(), links.buttonWidth());
             } else if (dialogType instanceof DialogTypeSpec.MultiAction ma) {
                 List<DialogButtonSpec> submitSpecs = canvas.submitButtons();
@@ -206,10 +210,78 @@ public final class PaperDialogPlatform implements DialogPlatform {
         }
     }
 
+    /** Maps DialogUI's {@link DialogAfterAction} to Paper's enum while enforcing Minecraft's pause safety rule. */
+    public static DialogBase.DialogAfterAction toPaperAfterAction(DialogAfterAction action, boolean pause) {
+        DialogAfterAction effective = action == null ? DialogAfterAction.NONE : action;
+        if (pause && effective == DialogAfterAction.NONE) {
+            return DialogBase.DialogAfterAction.CLOSE;
+        }
+        return switch (effective) {
+            case CLOSE -> DialogBase.DialogAfterAction.CLOSE;
+            case WAIT_FOR_RESPONSE -> DialogBase.DialogAfterAction.WAIT_FOR_RESPONSE;
+            case NONE -> DialogBase.DialogAfterAction.NONE;
+        };
+    }
+
+    /** Pure, server-independent classification of a DialogUI native button action string. */
+    public sealed interface ClassifiedButtonAction
+            permits ClassifiedButtonAction.OpenUrl,
+                    ClassifiedButtonAction.CopyToClipboard,
+                    ClassifiedButtonAction.SuggestCommand,
+                    ClassifiedButtonAction.CommandTemplate,
+                    ClassifiedButtonAction.CustomClick {
+        record OpenUrl(String url) implements ClassifiedButtonAction {}
+        record CopyToClipboard(String text) implements ClassifiedButtonAction {}
+        record SuggestCommand(String command) implements ClassifiedButtonAction {}
+        record CommandTemplate(String template) implements ClassifiedButtonAction {}
+        record CustomClick(String actionId) implements ClassifiedButtonAction {}
+    }
+
+    /** Classifies a DialogUI button action string into its native Minecraft dialog action type. */
+    public static ClassifiedButtonAction classifyButtonAction(String actionId) {
+        if (actionId == null || actionId.isBlank()) {
+            return new ClassifiedButtonAction.CustomClick("close");
+        }
+        String trimmed = actionId.trim();
+        if (trimmed.length() >= 9 && trimmed.regionMatches(true, 0, "open_url:", 0, 9)) {
+            return new ClassifiedButtonAction.OpenUrl(PixelCanvas.validateHttpUrl(trimmed.substring(9)));
+        }
+        if (trimmed.length() >= 5 && trimmed.regionMatches(true, 0, "copy:", 0, 5)) {
+            return new ClassifiedButtonAction.CopyToClipboard(trimmed.substring(5));
+        }
+        if (trimmed.length() >= 8 && trimmed.regionMatches(true, 0, "suggest:", 0, 8)) {
+            return new ClassifiedButtonAction.SuggestCommand(trimmed.substring(8));
+        }
+        if (trimmed.length() >= 17 && trimmed.regionMatches(true, 0, "command_template:", 0, 17)) {
+            String template = trimmed.substring(17).trim();
+            if (!template.isEmpty()) {
+                return new ClassifiedButtonAction.CommandTemplate(template);
+            }
+        }
+        return new ClassifiedButtonAction.CustomClick(trimmed);
+    }
+
+    /**
+     * Compiles a DialogUI button action string into the most direct native Paper {@link DialogAction}:
+     * {@code open_url:}, {@code copy:}, {@code suggest:} compile to native static actions;
+     * {@code command_template:} compiles to Minecraft's native {@code dynamic/run_command} macro action;
+     * all other actions route through DialogUI's {@code customClick} handler.
+     */
+    public static DialogAction toDialogAction(String actionId) {
+        return switch (classifyButtonAction(actionId)) {
+            case ClassifiedButtonAction.OpenUrl u -> DialogAction.staticAction(ClickEvent.openUrl(u.url()));
+            case ClassifiedButtonAction.CopyToClipboard c -> DialogAction.staticAction(ClickEvent.copyToClipboard(c.text()));
+            case ClassifiedButtonAction.SuggestCommand s -> DialogAction.staticAction(ClickEvent.suggestCommand(s.command()));
+            case ClassifiedButtonAction.CommandTemplate t -> DialogAction.commandTemplate(t.template());
+            case ClassifiedButtonAction.CustomClick cc ->
+                DialogAction.customClick(PixelCanvas.CLICK_ACTION_KEY, PixelCanvas.actionTag(cc.actionId()));
+        };
+    }
+
     private static ActionButton actionButton(DialogButtonSpec btn) {
         ActionButton.Builder ab = ActionButton.builder(btn.label())
             .width(btn.width())
-            .action(DialogAction.customClick(PixelCanvas.CLICK_ACTION_KEY, PixelCanvas.actionTag(btn.actionId())));
+            .action(toDialogAction(btn.actionId()));
         if (btn.tooltip() != null) ab.tooltip(btn.tooltip());
         return ab.build();
     }

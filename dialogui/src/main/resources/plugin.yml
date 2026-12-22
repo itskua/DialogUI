@@ -3,7 +3,7 @@ version: '${pluginVersion}'
 main: dev.kowa.dialogui.DialogUiPlugin
 api-version: '${apiVersion}'
 authors: [kowa]
-softdepend: [Nexo, PlaceholderAPI]
+softdepend: [Nexo, ItemsAdder, Oraxen, CraftEngine, PlaceholderAPI, Vault, floodgate, Geyser-Spigot]
 description: Reusable ultra-fast Paper 1.21.11-26.4 Dialog UI Engine, declarative YAML menus, and unified multi-version resource pack host.
 commands:
   dialogui:

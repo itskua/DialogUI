@@ -102,7 +102,21 @@ public final class WidgetSupport {
         }
     }
 
-    // ---- Theme Runtime-Tinted Box & Rule Sprites (Zero-Bloat) ----
+    // ---- Theme Runtime-Tinted Universal 9-Slice Box & Rule Sprites (Zero-Reload) ----
+
+    public static final String WT9_TL = "wt9_tl";
+    public static final String WT9_T  = "wt9_t";
+    public static final String WT9_TR = "wt9_tr";
+    public static final String WT9_L  = "wt9_l";
+    public static final String WT9_C  = "wt9_c";
+    public static final String WT9_R  = "wt9_r";
+    public static final String WT9_BL = "wt9_bl";
+    public static final String WT9_B  = "wt9_b";
+    public static final String WT9_BR = "wt9_br";
+    public static final String WT9_C16 = "wt9_c16";
+
+    private static final int[] FILL_SMALL_H = {8, 6, 4, 2, 1};
+    private static final int[] FILL_SMALL_W = {16, 8, 4, 2, 1};
 
     public static String themedFillId(int w, int h) { return "wt_f_" + w + "x" + h; }
     public static String themedBorderId(int w, int h) { return "wt_b_" + w + "x" + h; }
@@ -110,11 +124,44 @@ public final class WidgetSupport {
     public static String themedRuleId(int w) { return "wt_r_" + w; }
 
     /**
-     * Registers pure-white tintable masks for a themed box: fill, border, and (when tall enough)
-     * sheen. All masks are shared by dimensions, so themed menus never multiply sprite files.
+     * Registers the single shared tintable 9-slice icon set ({@code wt9_tl..wt9_br} + fill/strip icons)
+     * in {@code atlas} so themed boxes and rules of any dimension render with zero standalone PNGs
+     * and zero client pack reloads during live edits.
+     */
+    public static void registerUniversalNineSlice(SpriteAtlas atlas) {
+        if (atlas == null) return;
+        atlas.registerSmoothBarIcons();
+        if (atlas.getOrNull(WT9_TL) == null) {
+            atlas.registerIcon(WT9_TL, corner2x2(false, true, true, true));
+            atlas.registerIcon(WT9_TR, corner2x2(true, false, true, true));
+            atlas.registerIcon(WT9_BL, corner2x2(true, true, false, true));
+            atlas.registerIcon(WT9_BR, corner2x2(true, true, true, false));
+            atlas.registerIcon(WT9_T, PackIO.solidRect(24, 1, 0xFFFFFFFF));
+            atlas.registerIcon(WT9_B, PackIO.solidRect(24, 1, 0xFFFFFFFF));
+            atlas.registerIcon(WT9_L, PackIO.solidRect(1, 24, 0xFFFFFFFF));
+            atlas.registerIcon(WT9_R, PackIO.solidRect(1, 24, 0xFFFFFFFF));
+            atlas.registerIcon(WT9_C, PackIO.solidRect(24, 24, 0xFFFFFFFF));
+            atlas.registerIcon(WT9_C16, PackIO.solidRect(16, 16, 0xFFFFFFFF));
+        }
+    }
+
+    private static BufferedImage corner2x2(boolean tl, boolean tr, boolean bl, boolean br) {
+        BufferedImage img = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+        if (tl) img.setRGB(0, 0, 0xFFFFFFFF);
+        if (tr) img.setRGB(1, 0, 0xFFFFFFFF);
+        if (bl) img.setRGB(0, 1, 0xFFFFFFFF);
+        if (br) img.setRGB(1, 1, 0xFFFFFFFF);
+        return img;
+    }
+
+    /**
+     * Registers pure-white tintable masks for a themed box (fast 2-glyph path, height-packed by
+     * {@link SpriteAtlas}) and ensures the universal 9-slice icon set ({@code wt9_tl..wt9_br}) is
+     * registered for zero-pack-reload live resizing/editing fallback.
      */
     public static void registerThemedBox(SpriteAtlas atlas, int w, int h, int... ys) {
         if (atlas == null || w < 1 || h < 1 || w > 992 || h > SpriteAtlas.MAX_CANVAS_HEIGHT) return;
+        registerUniversalNineSlice(atlas);
         registerTintedMask(atlas, themedFillId(w, h), PackIO.roundedBoxFillMask(w, h), ys);
         registerTintedMask(atlas, themedBorderId(w, h), PackIO.roundedBoxBorderMask(w, h), ys);
         if (h >= 64 && w >= 4) {
@@ -122,44 +169,15 @@ public final class WidgetSupport {
         }
     }
 
-    public static void drawThemedBox(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
-                                     int x, int y, int w, int h, int fillRgb, int borderRgb, int sheenRgb) {
-        long absY = (long) target.offsetY() + (long) y;
-        if (absY < 0 || absY >= root.height()) return;
-        int iy = (int) absY;
-        SpriteAtlas.Sprite fill = atlas.getOrNull(themedFillId(w, h));
-        if (fill != null && atlas.isBoundAtY(fill, iy)) target.drawSprite(fill, x, y, fillRgb);
-        if (h >= 64 && sheenRgb != fillRgb) {
-            SpriteAtlas.Sprite sheen = atlas.getOrNull(themedSheenId(w));
-            if (sheen != null && atlas.isBoundAtY(sheen, iy)) target.drawSprite(sheen, x, y, sheenRgb);
-        }
-        SpriteAtlas.Sprite border = atlas.getOrNull(themedBorderId(w, h));
-        if (border != null && atlas.isBoundAtY(border, iy)) target.drawSprite(border, x, y, borderRgb);
-    }
-
-    public static void drawThemedBox(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
-                                     int x, int y, int w, int h, int fillRgb, int borderRgb) {
-        drawThemedBox(root, target, atlas, x, y, w, h, fillRgb, borderRgb, fillRgb);
-    }
-
-    /** Registers a pure-white 1px horizontal rule ({@code w x 8}, row 0) reused at any Y. */
-    public static void registerThemedRule(SpriteAtlas atlas, int w, int... ys) {
-        if (atlas == null || w < 1 || w > 992) return;
-        BufferedImage img = new BufferedImage(w, 8, BufferedImage.TYPE_INT_ARGB);
-        int[] row = new int[w];
-        Arrays.fill(row, 0xFFFFFFFF);
-        img.setRGB(0, 0, w, 1, row, 0, w);
-        registerTintedMask(atlas, themedRuleId(w), img, ys);
-    }
-
-    public static void drawThemedRule(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
-                                      int x, int y, int w, int colorRgb) {
-        if (w < 1) return;
-        long absY = (long) target.offsetY() + (long) y;
-        if (absY < 0 || absY >= root.height()) return;
-        SpriteAtlas.Sprite sp = atlas.getOrNull(themedRuleId(w));
-        if (sp != null && atlas.isBoundAtY(sp, (int) absY)) {
-            target.drawSprite(sp, x, y, colorRgb);
+    /**
+     * Binds all icon Y-bands required to draw a {@code w x h} box purely with universal 9-slice icons
+     * at {@code ys} (used for dynamic/auto-sized boxes and live dev hot-reloads).
+     */
+    public static void registerUniversalNineSliceBoxYs(SpriteAtlas atlas, int w, int h, int... ys) {
+        if (atlas == null || w < 1 || h < 1 || w > 992 || h > SpriteAtlas.MAX_CANVAS_HEIGHT) return;
+        registerUniversalNineSlice(atlas);
+        for (int baseY : ys) {
+            bindThemedBoxYs(atlas, w, h, baseY);
         }
     }
 
@@ -184,6 +202,228 @@ public final class WidgetSupport {
                 else atlas.registerIconYs(y);
             }
         }
+    }
+
+    private static void bindThemedBoxYs(SpriteAtlas atlas, int w, int h, int baseY) {
+        if (w < 4 || h < 4) {
+            bindSolidFillYs(atlas, w, h, baseY);
+            return;
+        }
+        bindIconYIfValid(atlas, baseY);
+        bindIconYIfValid(atlas, baseY + 1);
+        bindIconYIfValid(atlas, baseY + h - 2);
+        bindIconYIfValid(atlas, baseY + h - 1);
+        bindSolidFillYs(atlas, w, h - 2, baseY + 1);
+        int edgeSpan = h - 4;
+        if (edgeSpan >= 24) {
+            int maxOff = edgeSpan - 24;
+            for (int off = 0; off < edgeSpan; off += 24) {
+                bindIconYIfValid(atlas, baseY + 2 + Math.min(off, maxOff));
+            }
+        } else if (edgeSpan > 0) {
+            int curY = baseY + 2;
+            int rem = edgeSpan;
+            while (rem > 0) {
+                bindIconYIfValid(atlas, curY);
+                int step = pickGreedy(rem, FILL_SMALL_H);
+                curY += step;
+                rem -= step;
+            }
+        }
+    }
+
+    private static void bindSolidFillYs(SpriteAtlas atlas, int rw, int rh, int startY) {
+        if (rw <= 0 || rh <= 0) return;
+        int curY = startY;
+        int remH = rh;
+        while (remH > 0) {
+            bindIconYIfValid(atlas, curY);
+            int step;
+            if (rw >= 24 && remH >= 24) step = 24;
+            else if (rw >= 16 && remH >= 16) step = 16;
+            else step = pickGreedy(remH, FILL_SMALL_H);
+            curY += step;
+            remH -= step;
+        }
+    }
+
+    private static void bindIconYIfValid(SpriteAtlas atlas, int y) {
+        if (y >= 0 && y < SpriteAtlas.MAX_CANVAS_HEIGHT) atlas.registerIconYs(y);
+    }
+
+    public static void drawThemedBox(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                     int x, int y, int w, int h, int fillRgb, int borderRgb, int sheenRgb) {
+        if (w < 1 || h < 1 || atlas == null) return;
+        long absY = (long) target.offsetY() + (long) y;
+        if (absY < 0 || absY >= root.height()) return;
+        int iy = (int) absY;
+        // Fast path: 2-glyph height-packed mask when pre-baked at this exact size & Y.
+        SpriteAtlas.Sprite fill = atlas.getOrNull(themedFillId(w, h));
+        SpriteAtlas.Sprite border = atlas.getOrNull(themedBorderId(w, h));
+        if (fill != null && border != null && atlas.isBoundAtY(fill, iy) && atlas.isBoundAtY(border, iy)) {
+            target.drawSprite(fill, x, y, fillRgb);
+            if (h >= 64 && sheenRgb != fillRgb) {
+                SpriteAtlas.Sprite sheen = atlas.getOrNull(themedSheenId(w));
+                if (sheen != null && atlas.isBoundAtY(sheen, iy)) target.drawSprite(sheen, x, y, sheenRgb);
+            }
+            target.drawSprite(border, x, y, borderRgb);
+            return;
+        }
+        // Universal 9-slice fallback: renders arbitrary resized/live-edited/dynamic-width boxes with zero pack reload.
+        drawUniversalNineSliceBox(root, target, atlas, x, y, w, h, fillRgb, borderRgb, sheenRgb);
+    }
+
+    /** Renders a themed rounded box purely from the shared universal 9-slice icon set ({@code wt9_*}). */
+    public static void drawUniversalNineSliceBox(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                                 int x, int y, int w, int h, int fillRgb, int borderRgb, int sheenRgb) {
+        if (w < 1 || h < 1 || atlas == null) return;
+        long absY = (long) target.offsetY() + (long) y;
+        if (absY < 0 || absY >= root.height()) return;
+        if (w < 4 || h < 4) {
+            drawSolidFill(root, target, atlas, x, y, w, h, borderRgb);
+            return;
+        }
+        drawHorizontalStrip(root, target, atlas, x + 1, y, w - 2, fillRgb, WT9_T);
+        drawSolidFill(root, target, atlas, x, y + 1, w, h - 2, fillRgb);
+        drawHorizontalStrip(root, target, atlas, x + 1, y + h - 1, w - 2, fillRgb, WT9_B);
+
+        if (h >= 64 && sheenRgb != fillRgb) {
+            drawHorizontalStrip(root, target, atlas, x + 1, y + 1, w - 2, sheenRgb, WT9_T);
+        }
+
+        drawIconIfBound(root, target, atlas, WT9_TL, x, y, borderRgb);
+        drawIconIfBound(root, target, atlas, WT9_TR, x + w - 2, y, borderRgb);
+        drawIconIfBound(root, target, atlas, WT9_BL, x, y + h - 2, borderRgb);
+        drawIconIfBound(root, target, atlas, WT9_BR, x + w - 2, y + h - 2, borderRgb);
+        if (w > 4) {
+            drawHorizontalStrip(root, target, atlas, x + 2, y, w - 4, borderRgb, WT9_T);
+            drawHorizontalStrip(root, target, atlas, x + 2, y + h - 1, w - 4, borderRgb, WT9_B);
+        }
+        if (h > 4) {
+            drawVerticalStrip(root, target, atlas, x, y + 2, h - 4, borderRgb, WT9_L);
+            drawVerticalStrip(root, target, atlas, x + w - 1, y + 2, h - 4, borderRgb, WT9_R);
+        }
+    }
+
+    public static void drawThemedBox(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                     int x, int y, int w, int h, int fillRgb, int borderRgb) {
+        drawThemedBox(root, target, atlas, x, y, w, h, fillRgb, borderRgb, fillRgb);
+    }
+
+    private static void drawSolidFill(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                      int rx, int ry, int rw, int rh, int rgb) {
+        if (rw <= 0 || rh <= 0) return;
+        int curY = ry;
+        int remH = rh;
+        while (remH > 0) {
+            if (rw >= 24 && remH >= 24) {
+                int maxOff = rw - 24;
+                for (int off = 0; off < rw; off += 24) {
+                    drawIconIfBound(root, target, atlas, WT9_C, rx + Math.min(off, maxOff), curY, rgb);
+                }
+                curY += 24;
+                remH -= 24;
+            } else if (rw >= 16 && remH >= 16) {
+                int maxOff = rw - 16;
+                for (int off = 0; off < rw; off += 16) {
+                    drawIconIfBound(root, target, atlas, WT9_C16, rx + Math.min(off, maxOff), curY, rgb);
+                }
+                curY += 16;
+                remH -= 16;
+            } else {
+                int sh = pickGreedy(remH, FILL_SMALL_H);
+                if (rw >= 16) {
+                    String stripId = "px_16x" + sh;
+                    int maxOff = rw - 16;
+                    for (int off = 0; off < rw; off += 16) {
+                        drawIconIfBound(root, target, atlas, stripId, rx + Math.min(off, maxOff), curY, rgb);
+                    }
+                } else {
+                    int curX = rx;
+                    int remW = rw;
+                    while (remW > 0) {
+                        int sw = pickGreedy(remW, FILL_SMALL_W);
+                        String id = sw == sh ? ("px_" + sw) : ("px_" + sw + "x" + sh);
+                        drawIconIfBound(root, target, atlas, id, curX, curY, rgb);
+                        curX += sw;
+                        remW -= sw;
+                    }
+                }
+                curY += sh;
+                remH -= sh;
+            }
+        }
+    }
+
+    private static void drawHorizontalStrip(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                            int rx, int ry, int span, int rgb, String strip24Id) {
+        if (span <= 0) return;
+        if (span >= 24) {
+            int maxOff = span - 24;
+            for (int off = 0; off < span; off += 24) {
+                drawIconIfBound(root, target, atlas, strip24Id, rx + Math.min(off, maxOff), ry, rgb);
+            }
+            return;
+        }
+        int curX = rx;
+        int rem = span;
+        while (rem > 0) {
+            int sw = pickGreedy(rem, FILL_SMALL_W);
+            String id = sw == 1 ? "px_1" : ("px_" + sw + "x1");
+            drawIconIfBound(root, target, atlas, id, curX, ry, rgb);
+            curX += sw;
+            rem -= sw;
+        }
+    }
+
+    private static void drawVerticalStrip(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                          int rx, int ry, int span, int rgb, String strip24Id) {
+        if (span <= 0) return;
+        if (span >= 24) {
+            int maxOff = span - 24;
+            for (int off = 0; off < span; off += 24) {
+                drawIconIfBound(root, target, atlas, strip24Id, rx, ry + Math.min(off, maxOff), rgb);
+            }
+            return;
+        }
+        int curY = ry;
+        int rem = span;
+        while (rem > 0) {
+            int sh = pickGreedy(rem, FILL_SMALL_H);
+            String id = sh == 1 ? "px_1" : ("px_1x" + sh);
+            drawIconIfBound(root, target, atlas, id, rx, curY, rgb);
+            curY += sh;
+            rem -= sh;
+        }
+    }
+
+    private static int pickGreedy(int value, int[] sizes) {
+        for (int s : sizes) if (s <= value) return s;
+        return 1;
+    }
+
+    /** Registers a pure-white 1px horizontal rule ({@code w x 8}, row 0) with universal strip fallback. */
+    public static void registerThemedRule(SpriteAtlas atlas, int w, int... ys) {
+        if (atlas == null || w < 1 || w > 992) return;
+        registerUniversalNineSlice(atlas);
+        BufferedImage img = new BufferedImage(w, 8, BufferedImage.TYPE_INT_ARGB);
+        int[] row = new int[w];
+        Arrays.fill(row, 0xFFFFFFFF);
+        img.setRGB(0, 0, w, 1, row, 0, w);
+        registerTintedMask(atlas, themedRuleId(w), img, ys);
+    }
+
+    public static void drawThemedRule(PixelCanvas root, PixelCanvas.SubCanvas target, SpriteAtlas atlas,
+                                      int x, int y, int w, int colorRgb) {
+        if (w < 1 || atlas == null) return;
+        long absY = (long) target.offsetY() + (long) y;
+        if (absY < 0 || absY >= root.height()) return;
+        SpriteAtlas.Sprite sp = atlas.getOrNull(themedRuleId(w));
+        if (sp != null && atlas.isBoundAtY(sp, (int) absY)) {
+            target.drawSprite(sp, x, y, colorRgb);
+            return;
+        }
+        drawHorizontalStrip(root, target, atlas, x, y, w, colorRgb, WT9_T);
     }
 
     /** Registers (or reuses) a transparent hitbox sprite and binds it to the specified canvas Y coordinates. */
@@ -595,7 +835,17 @@ public final class WidgetSupport {
         @Override public Material getType() { return material; }
         @Override public int getAmount() { return count; }
         @Override public void setAmount(int amount) { this.count = amount; }
+        @Override public int getMaxStackSize() { return 64; }
         @Override public ItemMeta getItemMeta() { return null; }
+        @Override public boolean hasItemMeta() { return false; }
         @Override public boolean setItemMeta(ItemMeta itemMeta) { return false; }
+        @Override public ItemStack clone() { return new HeadlessItemStack(material, count); }
+        @Override public net.kyori.adventure.text.event.HoverEvent<net.kyori.adventure.text.event.HoverEvent.ShowItem> asHoverEvent(
+            java.util.function.UnaryOperator<net.kyori.adventure.text.event.HoverEvent.ShowItem> op) {
+            net.kyori.adventure.text.event.HoverEvent.ShowItem showItem =
+                net.kyori.adventure.text.event.HoverEvent.ShowItem.showItem(
+                    net.kyori.adventure.key.Key.key(material.getKey().asString()), count);
+            return net.kyori.adventure.text.event.HoverEvent.showItem(op == null ? showItem : op.apply(showItem));
+        }
     }
 }

@@ -13,9 +13,11 @@ import java.io.*;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
+import java.util.regex.Pattern;
 
 /** Unified HTTP pack host supporting {@code embedded} (virtual-thread HTTP + atomic ETag 304) and {@code external} URL modes. */
 public final class HttpPackHost implements PackHost {
@@ -25,11 +27,22 @@ public final class HttpPackHost implements PackHost {
     private static final int MAX_CONCURRENT_REQUESTS = 64;
     private static final int MAX_IF_NONE_MATCH_LENGTH = 4096;
     private static final int MAX_IF_NONE_MATCH_TAGS = 64;
+    public static final int MAX_BEDROCK_IMAGES = 64;
+    public static final String BEDROCK_IMAGE_PATH_PREFIX = "/bedrock-img/";
+    private static final Pattern SAFE_BEDROCK_IMAGE_KEY = Pattern.compile("^[a-f0-9]{8,64}\\.png$");
 
     private final Plugin plugin;
     private final boolean embedded;
     private final DialogPlatform platform;
     private final Semaphore inflight = new Semaphore(MAX_CONCURRENT_REQUESTS);
+    private final Map<String, byte[]> bedrockImages = Collections.synchronizedMap(
+        new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, byte[]> eldest) {
+                return size() > MAX_BEDROCK_IMAGES;
+            }
+        }
+    );
     private HttpServer server;
     private volatile PackSnapshot snapshot;
     private volatile String bindAddress = "0.0.0.0";
@@ -57,6 +70,50 @@ public final class HttpPackHost implements PackHost {
 
     public void updatePack(ResourcePackBuilder.BuiltPack pack) { snapshot = snapshotOf(pack); }
 
+    /**
+     * Stores a dynamic PNG frame in the bounded in-memory cache (max {@value #MAX_BEDROCK_IMAGES} entries)
+     * served at {@code GET /bedrock-img/<sha1-16>.png}, returning the generated filename.
+     */
+    public String registerBedrockImage(byte[] pngBytes) {
+        if (pngBytes == null || pngBytes.length == 0) return null;
+        String hash = shortSha1Hex(pngBytes);
+        String key = hash + ".png";
+        bedrockImages.put(key, pngBytes.clone());
+        return key;
+    }
+
+    /** Returns the number of currently cached dynamic Bedrock PNG frames. */
+    public int bedrockImageCount() {
+        return bedrockImages.size();
+    }
+
+    /**
+     * Builds a cache-busted HTTPS URL pointing at this host's {@code /bedrock-img/<fileName>} endpoint.
+     * Returns {@code null} if {@code publicBaseUrl} is not HTTPS or {@code fileName} is invalid.
+     */
+    public static String buildBedrockImageUrl(String publicBaseUrl, String fileName) {
+        if (publicBaseUrl == null || fileName == null) return null;
+        String base = publicBaseUrl.trim();
+        if (base.length() <= 8 || !base.regionMatches(true, 0, "https://", 0, 8)) return null;
+        if (!SAFE_BEDROCK_IMAGE_KEY.matcher(fileName).matches()) return null;
+        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        String versionToken = fileName.substring(0, fileName.length() - 4);
+        return base + BEDROCK_IMAGE_PATH_PREFIX + fileName + "?v=" + versionToken;
+    }
+
+    private static String shortSha1Hex(byte[] data) {
+        try {
+            byte[] d = MessageDigest.getInstance("SHA-1").digest(data);
+            StringBuilder sb = new StringBuilder(16);
+            for (int i = 0; i < 8 && i < d.length; i++) {
+                sb.append(String.format(Locale.ROOT, "%02x", d[i] & 0xFF));
+            }
+            return sb.toString();
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
     public synchronized void startStandalone(ResourcePackBuilder.BuiltPack pack, String bind, int bindPort) throws IOException {
         snapshot = snapshotOf(pack);
         if (server != null && bind.equals(bindAddress) && bindPort > 0 && bindPort == port) return;
@@ -82,11 +139,28 @@ public final class HttpPackHost implements PackHost {
     }
 
     @Override
-    public void sendToPlayer(Player player) {
+    public PackDelivery packDelivery() {
         PackSnapshot s = snapshot;
-        if (s == null || s.pack() == null || s.resolvedUrl() == null) return;
-        String prompt = plugin.getConfig().getString("pack.prompt-message", "Load the DialogUI custom UI resource pack");
-        platform.setResourcePack(player, s.packUuid(), s.resolvedUrl(), s.pack().sha1Bytes(), Component.text(prompt, TextColor.color(0xF4CE6A)), false);
+        if (s == null || s.pack() == null || s.resolvedUrl() == null || s.resolvedUrl().isBlank()) return null;
+        String prompt = plugin != null
+            ? plugin.getConfig().getString("pack.prompt-message", "Load the DialogUI custom UI resource pack")
+            : "Load the DialogUI custom UI resource pack";
+        boolean required = plugin != null && plugin.getConfig().getBoolean("pack.required", false);
+        return new PackDelivery(
+            s.packUuid(),
+            s.resolvedUrl(),
+            s.pack().sha1Hex(),
+            s.pack().sha1Bytes(),
+            Component.text(prompt, TextColor.color(0xF4CE6A)),
+            required
+        );
+    }
+
+    @Override
+    public void sendToPlayer(Player player) {
+        PackDelivery d = packDelivery();
+        if (d == null) return;
+        platform.setResourcePack(player, d.packUuid(), d.url(), d.sha1Bytes(), d.prompt(), d.required());
     }
 
     private void handle(HttpExchange ex) throws IOException {
@@ -98,9 +172,14 @@ public final class HttpPackHost implements PackHost {
         try {
             String method = ex.getRequestMethod(); boolean isHead = "HEAD".equalsIgnoreCase(method);
             if (!isHead && !"GET".equalsIgnoreCase(method)) { ex.getResponseHeaders().set("Allow", "GET, HEAD"); ex.sendResponseHeaders(405, -1); return; }
+            String path = ex.getRequestURI().getRawPath();
+            if (path != null && path.startsWith(BEDROCK_IMAGE_PATH_PREFIX)) {
+                handleBedrockImage(ex, path.substring(BEDROCK_IMAGE_PATH_PREFIX.length()), isHead);
+                return;
+            }
             PackSnapshot s = snapshot; ResourcePackBuilder.BuiltPack bp = s != null ? s.pack() : null;
             if (bp == null) { ex.sendResponseHeaders(503, -1); return; }
-            String path = ex.getRequestURI().getRawPath(); boolean immutable = ("/" + bp.sha1Hex() + ".zip").equals(path);
+            boolean immutable = ("/" + bp.sha1Hex() + ".zip").equals(path);
             if (!immutable && !"/dialogui-pack.zip".equals(path)) { ex.sendResponseHeaders(404, -1); return; }
             byte[] payload = bp.zipBytes(); String etag = "\"" + bp.sha1Hex() + "\"";
             String fileName = immutable ? (bp.sha1Hex() + ".zip") : "dialogui-pack.zip";
@@ -116,6 +195,36 @@ public final class HttpPackHost implements PackHost {
         } finally {
             inflight.release();
             ex.close();
+        }
+    }
+
+    private void handleBedrockImage(HttpExchange ex, String key, boolean isHead) throws IOException {
+        if (key == null || !SAFE_BEDROCK_IMAGE_KEY.matcher(key).matches()) {
+            ex.sendResponseHeaders(404, -1);
+            return;
+        }
+        byte[] payload = bedrockImages.get(key);
+        if (payload == null) {
+            ex.sendResponseHeaders(404, -1);
+            return;
+        }
+        String etag = "\"" + key + "\"";
+        ex.getResponseHeaders().set("Content-Type", "image/png");
+        ex.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        ex.getResponseHeaders().set("Cache-Control", "public, max-age=300");
+        ex.getResponseHeaders().set("ETag", etag);
+        if (matchesIfNoneMatch(ex.getRequestHeaders().get("If-None-Match"), etag)) {
+            ex.sendResponseHeaders(304, -1);
+            return;
+        }
+        if (isHead) {
+            ex.getResponseHeaders().set("Content-Length", String.valueOf(payload.length));
+            ex.sendResponseHeaders(200, -1);
+            return;
+        }
+        ex.sendResponseHeaders(200, payload.length);
+        try (OutputStream out = ex.getResponseBody()) {
+            out.write(payload);
         }
     }
 

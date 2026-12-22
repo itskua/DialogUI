@@ -1,5 +1,6 @@
 package dev.kowa.dialogui;
 
+import dev.kowa.dialogui.api.dialog.DialogAfterAction;
 import dev.kowa.dialogui.api.dialog.DialogButtonSpec;
 import dev.kowa.dialogui.api.dialog.DialogTypeSpec;
 import dev.kowa.dialogui.canvas.PixelCanvas;
@@ -7,8 +8,11 @@ import dev.kowa.dialogui.menu.YamlMenu;
 import dev.kowa.dialogui.pack.ResourcePackBuilder;
 import dev.kowa.dialogui.pack.SpriteAtlas;
 import dev.kowa.dialogui.platform.DialogPlatform;
+import dev.kowa.dialogui.platform.PaperDialogPlatform;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -752,7 +756,7 @@ class NativeDialogTypesTest {
                 "Unexpected unknown-menu message: " + lastPlain(adminMessages));
 
             // Tab completion: admin gate, on/off/menu options, player-name prefix, non-admin hidden.
-            assertEquals(List.of("debug"), plugin.onTabComplete(admin, null, "dialogui", new String[]{"d"}));
+            assertEquals(List.of("debug", "dev", "data"), plugin.onTabComplete(admin, null, "dialogui", new String[]{"d"}));
             assertTrue(plugin.onTabComplete(user, null, "dialogui", new String[]{"d"}).isEmpty());
             assertEquals(List.of("on", "off", "debug_menu"),
                 plugin.onTabComplete(admin, null, "dialogui", new String[]{"debug", ""}));
@@ -939,5 +943,84 @@ class NativeDialogTypesTest {
         Player newPlayer(String name, boolean admin, List<Component> messages) {
             return fakePlayer(UUID.randomUUID(), name, admin, messages);
         }
+    }
+
+    @Test
+    void dialogBaseLifecycleControlsAndNativeActions() {
+        YamlMenu lockedWait = YamlMenu.load(new StringReader("""
+            id: locked_rules
+            width: 220
+            height: 80
+            dialog_type: confirmation
+            can_close_with_escape: false
+            pause: true
+            after_action: wait_for_response
+            "yes":
+              label: "Accept"
+              action: "accept_rules"
+            "no":
+              label: "Leave"
+              action: "decline_rules"
+            """), "locked_rules");
+
+        YamlMenu pausedDefault = YamlMenu.load(new StringReader("""
+            id: paused_default
+            width: 200
+            height: 60
+            pause: true
+            """), "paused_default");
+
+        // Minecraft client forbids pause: true combined with after-action: none
+        assertThrows(IllegalArgumentException.class, () -> YamlMenu.load(new StringReader("""
+            id: illegal_pause
+            width: 200
+            height: 60
+            pause: true
+            after-action: none
+            """), "illegal_pause"));
+
+        ResourcePackBuilder.BuiltPack built = ResourcePackBuilder.build(
+            ResourcePackBuilder.Options.defaults(), null,
+            List.of(lockedWait::contributeToAtlas, pausedDefault::contributeToAtlas), Map.of());
+        SpriteAtlas atlas = built.atlas();
+
+        PixelCanvas c1 = lockedWait.render(atlas, Map.of());
+        assertFalse(c1.canCloseWithEscape());
+        assertTrue(c1.pause());
+        assertEquals(DialogAfterAction.WAIT_FOR_RESPONSE, c1.afterAction());
+
+        PixelCanvas c2 = pausedDefault.render(atlas, Map.of());
+        assertTrue(c2.canCloseWithEscape());
+        assertTrue(c2.pause());
+        assertEquals(DialogAfterAction.CLOSE, c2.afterAction());
+
+        // Verify PaperDialogPlatform mapping + pause safety clamp
+        assertEquals(DialogBase.DialogAfterAction.CLOSE, PaperDialogPlatform.toPaperAfterAction(DialogAfterAction.NONE, true));
+        assertEquals(DialogBase.DialogAfterAction.NONE, PaperDialogPlatform.toPaperAfterAction(DialogAfterAction.NONE, false));
+        assertEquals(DialogBase.DialogAfterAction.WAIT_FOR_RESPONSE, PaperDialogPlatform.toPaperAfterAction(DialogAfterAction.WAIT_FOR_RESPONSE, true));
+
+        // Verify native static & dynamic button action classification
+        PaperDialogPlatform.ClassifiedButtonAction.OpenUrl urlAction = assertInstanceOf(
+            PaperDialogPlatform.ClassifiedButtonAction.OpenUrl.class,
+            PaperDialogPlatform.classifyButtonAction("open_url:https://example.com/docs"));
+        assertEquals("https://example.com/docs", urlAction.url());
+        PaperDialogPlatform.ClassifiedButtonAction.CopyToClipboard copyAction = assertInstanceOf(
+            PaperDialogPlatform.ClassifiedButtonAction.CopyToClipboard.class,
+            PaperDialogPlatform.classifyButtonAction("copy:play.example.com"));
+        assertEquals("play.example.com", copyAction.text());
+        PaperDialogPlatform.ClassifiedButtonAction.SuggestCommand suggestAction = assertInstanceOf(
+            PaperDialogPlatform.ClassifiedButtonAction.SuggestCommand.class,
+            PaperDialogPlatform.classifyButtonAction("suggest:/warp spawn"));
+        assertEquals("/warp spawn", suggestAction.command());
+        PaperDialogPlatform.ClassifiedButtonAction.CommandTemplate tplAction = assertInstanceOf(
+            PaperDialogPlatform.ClassifiedButtonAction.CommandTemplate.class,
+            PaperDialogPlatform.classifyButtonAction("command_template:/say $(msg)"));
+        assertEquals("/say $(msg)", tplAction.template());
+        PaperDialogPlatform.ClassifiedButtonAction.CustomClick customAction = assertInstanceOf(
+            PaperDialogPlatform.ClassifiedButtonAction.CustomClick.class,
+            PaperDialogPlatform.classifyButtonAction("submit_form"));
+        assertEquals("submit_form", customAction.actionId());
+        assertThrows(IllegalArgumentException.class,
+            () -> PaperDialogPlatform.classifyButtonAction("open_url:javascript:alert(1)"));
     }
 }

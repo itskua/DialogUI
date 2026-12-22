@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dialogui.dev/schemas/dialogui-menu.schema.json",
+  "title": "DialogUI YAML Menu",
+  "description": "Declarative Minecraft 1.21.11-26.4 pixel-exact DialogUI menu schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "description": "Unique lowercase menu identifier (defaults to filename without .yml)." },
+    "width": { "type": "integer", "minimum": 1, "maximum": 992, "default": 680, "description": "Canvas width in Minecraft GUI pixels (1-992)." },
+    "height": { "type": "integer", "minimum": 1, "maximum": 360, "default": 340, "description": "Canvas height in Minecraft GUI pixels (1-360)." },
+    "hide-footer": { "type": "boolean", "default": true, "description": "Hide the default vanilla Done/Close footer bar when chrome shaders are enabled." },
+    "hide_footer": { "type": "boolean", "description": "Snake-case alias for hide-footer." },
+    "responsive": { "type": "boolean", "default": false, "description": "Auto-compile both compact (348px) and wide (552px) viewports from layout containers." },
+    "auto-height": { "type": "boolean", "default": false, "description": "Automatically fit canvas height to compiled layout content." },
+    "compact-height": { "type": "integer", "minimum": 40, "maximum": 360 },
+    "wide-height": { "type": "integer", "minimum": 40, "maximum": 360 },
+    "theme": {
+      "type": "string",
+      "description": "Default theme ID for this menu.",
+      "examples": ["obsidian_cyan", "gilded_aether", "parchment_codex", "nether_ember", "emerald_grove", "vanilla_slate"]
+    },
+    "theme-locked": { "type": "boolean", "default": false, "description": "Ignore per-player theme overrides and always render with this menu's theme." },
+    "refresh-ticks": { "type": "integer", "minimum": 0, "description": "Auto-refresh interval in server ticks (minimum 5 when > 0)." },
+    "enter-ticks": { "type": "integer", "minimum": 2, "maximum": 20, "description": "Tick cadence for one-shot enter-delay / typewriter animations." },
+    "enter-duration": { "type": "integer", "minimum": 0, "maximum": 120, "description": "Maximum duration in ticks for one-shot opening animations." },
+    "permission": { "type": "string", "description": "Required Bukkit permission node to open this menu via command." },
+    "command-openable": { "type": "boolean", "default": true, "description": "Allow players to open this menu via /dialogui open <id>." },
+    "public": { "type": "boolean", "description": "Alias for command-openable." },
+    "command": { "type": "string", "description": "Register a custom top-level command (e.g. 'shop' -> /shop) that opens this menu." },
+    "aliases": { "type": "array", "items": { "type": "string" }, "description": "Additional command aliases for the menu command." },
+    "command-description": { "type": "string", "description": "Help description for the dynamically registered menu command." },
+    "default-click-sound": { "type": "string", "description": "Default sound played on clicks in this menu (e.g. 'minecraft:ui.button.click 0.6 1.0' or 'none')." },
+    "click-sound": { "type": "string", "description": "Alias for default-click-sound." },
+    "default-open-sound": { "type": "string", "description": "Default sound played when this menu opens (or 'none')." },
+    "open-sound": { "type": "string", "description": "Alias for default-open-sound." },
+    "persist-keys": { "type": "array", "items": { "type": "string" }, "description": "State keys automatically persisted per player across sessions via Bukkit PDC." },
+    "pause-menu": { "type": "boolean", "default": false, "description": "Register this dialog into minecraft:pause_screen_additions on server bootstrap." },
+    "quick-action": { "type": "boolean", "default": false, "description": "Register this dialog into minecraft:quick_actions (G key) on server bootstrap." },
+    "triggers": { "type": "object", "description": "Zero-code player triggers (on-first-join, on-join, right-click-item)." },
+    "dialog-type": {
+      "type": "string",
+      "enum": ["notice", "multi_action", "confirmation", "confirm", "dialog_list", "server_links"],
+      "default": "notice",
+      "description": "Native Minecraft 1.21.11-26.4 DialogType container."
+    },
+    "dialog_type": { "type": "string", "enum": ["notice", "multi_action", "confirmation", "confirm", "dialog_list", "server_links"] },
+    "title": { "type": "string", "description": "Native Minecraft dialog header title (supports placeholders)." },
+    "external-title": { "type": "string", "description": "Label used when this dialog appears inside a dialog_list." },
+    "external_title": { "type": "string" },
+    "can-close-with-escape": { "type": "boolean", "default": true, "description": "Whether pressing Escape closes the dialog." },
+    "can_close_with_escape": { "type": "boolean" },
+    "pause": { "type": "boolean", "default": false, "description": "Whether the dialog pauses singleplayer games (cannot combine with after-action: none)." },
+    "after-action": {
+      "type": "string",
+      "enum": ["none", "close", "wait_for_response"],
+      "default": "none",
+      "description": "Minecraft DialogBase after_action lifecycle mode."
+    },
+    "after_action": { "type": "string", "enum": ["none", "close", "wait_for_response"] },
+    "submit-columns": { "type": "integer", "minimum": 0, "description": "Column count for multi_action / dialog_list / server_links button grids." },
+    "submit_columns": { "type": "integer", "minimum": 0 },
+    "columns": { "type": "integer", "minimum": 0 },
+    "exit-label": { "type": "string", "description": "Custom label for the exit button on multi_action/dialog_list/server_links." },
+    "exit_label": { "type": "string" },
+    "exit-width": { "type": "integer", "minimum": 1, "maximum": 1024, "default": 90 },
+    "exit_width": { "type": "integer", "minimum": 1, "maximum": 1024 },
+    "button-width": { "type": "integer", "minimum": 1, "maximum": 1024, "default": 150 },
+    "button_width": { "type": "integer", "minimum": 1, "maximum": 1024 },
+    "yes": { "$ref": "#/$defs/dialogButton" },
+    "no": { "$ref": "#/$defs/dialogButton" },
+    "confirm": { "$ref": "#/$defs/dialogButton" },
+    "cancel": { "$ref": "#/$defs/dialogButton" },
+    "dialogs": { "type": "array", "items": { "type": "string" }, "description": "Child menu IDs displayed by dialog_list." },
+    "state-defaults": { "type": "object", "description": "Initial key/value state bindings for placeholders and widgets." },
+    "templates": { "type": "object", "description": "Local reusable partial element lists invoked with type: use." },
+    "sprites": {
+      "type": "array",
+      "description": "Inline procedural sprites (rounded_box, solid_rect, nine_slice).",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" },
+          "shape": { "type": "string", "enum": ["rounded_box", "solid_rect", "nine_slice", "nineslice"] },
+          "width": { "type": "integer", "minimum": 1, "maximum": 992 },
+          "height": { "type": "integer", "minimum": 1, "maximum": 360 },
+          "fill": { "type": "string" },
+          "border": { "type": ["string", "integer"] },
+          "border-color": { "type": "string" },
+          "sheen": { "type": "string" },
+          "source": { "type": "string" },
+          "slice-border": { "type": "integer", "minimum": 0 },
+          "border-left": { "type": "integer", "minimum": 0 },
+          "border-top": { "type": "integer", "minimum": 0 },
+          "border-right": { "type": "integer", "minimum": 0 },
+          "border-bottom": { "type": "integer", "minimum": 0 },
+          "display-height": { "type": "integer", "minimum": 1, "maximum": 360 },
+          "scale": { "type": "number", "exclusiveMinimum": 0 },
+          "register-slices": { "type": "boolean" }
+        }
+      }
+    },
+    "elements": {
+      "type": "array",
+      "description": "Ordered list of canvas elements, widgets, and layout containers.",
+      "items": { "$ref": "#/$defs/element" }
+    },
+    "breakpoints": {
+      "type": "object",
+      "description": "Viewport-specific layouts (typically 'compact' and 'wide').",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "width": { "type": "integer", "minimum": 1, "maximum": 992 },
+          "height": { "type": "integer", "minimum": 1, "maximum": 360 },
+          "hide-footer": { "type": "boolean" },
+          "elements": { "type": "array", "items": { "$ref": "#/$defs/element" } },
+          "inputs": { "type": "array", "items": { "$ref": "#/$defs/input" } },
+          "items": { "type": "array", "items": { "$ref": "#/$defs/itemBody" } },
+          "submit": { "type": "array", "items": { "$ref": "#/$defs/dialogButton" } },
+          "buttons": { "type": "array", "items": { "$ref": "#/$defs/dialogButton" } }
+        }
+      }
+    },
+    "inputs": { "type": "array", "items": { "$ref": "#/$defs/input" } },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/itemBody" } },
+    "submit": { "type": "array", "items": { "$ref": "#/$defs/dialogButton" } },
+    "buttons": { "type": "array", "items": { "$ref": "#/$defs/dialogButton" } }
+  },
+  "$defs": {
+    "colorSpec": {
+      "type": "string",
+      "description": "Hex color (#RRGGBB / 0xRRGGBB) or semantic theme token ($bg, $surface, $surface_alt, $elevated, $recess, $sheen, $border, $border_strong, $border_active, $divider, $text, $text_secondary, $text_muted, $text_dim, $on_accent, $primary, $primary_soft, $success, $gold, $epic, $danger)."
+    },
+    "dialogButton": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "width": { "type": "integer", "minimum": 1, "maximum": 1024, "default": 150 },
+        "action": { "type": "string" },
+        "tooltip": { "type": "string" },
+        "when": { "type": "string" }
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": ["type", "key"],
+      "properties": {
+        "type": { "type": "string", "enum": ["text", "range", "slider", "number_range", "boolean", "toggle", "select", "option", "single_option"] },
+        "key": { "type": "string", "pattern": "^[A-Za-z0-9_]+$" },
+        "label": { "type": "string" },
+        "width": { "type": "integer", "minimum": 1, "maximum": 1024 },
+        "initial": { "type": ["string", "number", "boolean"] },
+        "max-length": { "type": "integer", "minimum": 1 },
+        "label-visible": { "type": "boolean" },
+        "multiline": { "type": ["boolean", "object"] },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "start": { "type": "number" },
+        "end": { "type": "number" },
+        "step": { "type": "number" },
+        "label-format": { "type": "string" },
+        "on-true": { "type": "string" },
+        "on-false": { "type": "string" },
+        "options": { "type": "array" },
+        "when": { "type": "string" }
+      }
+    },
+    "itemBody": {
+      "type": "object",
+      "properties": {
+        "material": { "type": "string" },
+        "item": { "type": "string" },
+        "amount": { "type": "integer", "minimum": 1 },
+        "name": { "type": "string" },
+        "lore": { "type": ["string", "array"] },
+        "description": { "type": "string" },
+        "description-width": { "type": "integer", "minimum": 1, "maximum": 1024 },
+        "show-tooltip": { "type": "boolean" },
+        "show-decorations": { "type": "boolean" },
+        "width": { "type": "integer", "minimum": 1, "maximum": 256 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 256 },
+        "when": { "type": "string" }
+      }
+    },
+    "element": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "sprite", "text", "bar", "smooth_bar", "nine_slice", "nineslice", "hitbox",
+            "player_head", "atlas_sprite", "repeat",
+            "box", "button", "divider", "dropdown", "toggle", "stepper", "slider",
+            "graph", "skill_tree", "segmented", "checkbox", "radio", "tabs", "accordion",
+            "pager", "modal", "toast", "item_slot", "item_grid",
+            "scroll_list", "radial_ring", "sparkline", "radar_chart",
+            "column", "vstack", "stack", "row", "hstack", "grid", "card", "spacer", "use"
+          ]
+        },
+        "x": { "type": ["integer", "string"] },
+        "y": { "type": ["integer", "string"] },
+        "width": { "type": ["integer", "string"] },
+        "height": { "type": ["integer", "string"] },
+        "when": { "type": "string", "description": "Boolean condition expression (supports ==, !=, <, <=, >, >=, &&, ||, !, contains, {state}, %papi%)." },
+        "enter-delay": { "type": "integer", "minimum": 0 },
+        "text": { "type": "string", "description": "Canvas text (supports placeholders {key} and inline rich spans <#RRGGBB>, <$token>, <b>, </b>, <reset>)." },
+        "color": { "$ref": "#/$defs/colorSpec" },
+        "align": { "type": "string", "enum": ["left", "center", "right"] },
+        "micro": { "type": "boolean" },
+        "large": { "type": "boolean" },
+        "bold": { "type": ["boolean", "string"] },
+        "shadow": { "type": ["boolean", "string"] },
+        "max-width": { "type": "integer", "minimum": 0 },
+        "wrap": { "type": "boolean" },
+        "line-height": { "type": "integer", "minimum": 1 },
+        "max-lines": { "type": "integer", "minimum": 0 },
+        "typewriter": { "type": ["boolean", "integer"] },
+        "sprite": { "type": "string" },
+        "tint": { "$ref": "#/$defs/colorSpec" },
+        "fill": { "$ref": "#/$defs/colorSpec" },
+        "border": { "$ref": "#/$defs/colorSpec" },
+        "sheen": { "$ref": "#/$defs/colorSpec" },
+        "tone": { "type": "string", "enum": ["surface", "surface_alt", "elevated", "recess", "info", "primary", "success", "warn", "gold", "epic", "danger"] },
+        "variant": { "type": "string", "enum": ["primary", "secondary", "gold", "success", "danger"] },
+        "label": { "type": "string" },
+        "action": { "type": "string" },
+        "tooltip": { "type": "string" },
+        "icon": { "type": "string" },
+        "material": { "type": "string" },
+        "item": { "type": "string" },
+        "rarity": { "type": "string", "enum": ["common", "uncommon", "rare", "epic", "legendary"] }
+      }
+    }
+  }
+}
