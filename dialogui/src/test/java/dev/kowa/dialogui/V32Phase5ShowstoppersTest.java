@@ -99,14 +99,19 @@ class V32Phase5ShowstoppersTest {
         MenuValidator.Report report = MenuValidator.validate(new StringReader(yaml), "shader_fx_demo", pack.atlas(), Set.of("shader_fx_demo"));
         assertFalse(report.hasErrors(), () -> "Unexpected validator errors: " + report.issues());
 
-        // Verify both v75 and v97 GLSL shaders include #moj_import <minecraft:globals.glsl> & dialogEffect
+        // Verify v75 uses #moj_import and v97 (MC 26.3+ RenderPearl) uses #include for minecraft:globals.glsl
         try (var zin = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(pack.zipBytes()))) {
             int checked = 0;
             java.util.zip.ZipEntry ze;
             while ((ze = zin.getNextEntry()) != null) {
                 if (ze.getName().endsWith("position_tex_color.vsh") || ze.getName().endsWith("position_tex_color.fsh")) {
                     String glsl = new String(zin.readAllBytes(), StandardCharsets.UTF_8);
-                    assertTrue(glsl.contains("#moj_import <minecraft:globals.glsl>"), ze.getName() + " missing globals.glsl import");
+                    if (ze.getName().startsWith("oath_v97/")) {
+                        assertTrue(glsl.contains("#include <minecraft:globals.glsl>"), ze.getName() + " missing #include <minecraft:globals.glsl>");
+                        assertFalse(glsl.contains("#moj_import"), ze.getName() + " must not use #moj_import on MC 26.3+");
+                    } else {
+                        assertTrue(glsl.contains("#moj_import <minecraft:globals.glsl>"), ze.getName() + " missing #moj_import <minecraft:globals.glsl>");
+                    }
                     assertTrue(glsl.contains("GameTime"), ze.getName() + " missing GameTime uniform");
                     assertTrue(glsl.contains("dialogEffect"), ze.getName() + " missing dialogEffect logic");
                     checked++;
