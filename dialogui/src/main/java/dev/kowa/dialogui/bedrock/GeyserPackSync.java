@@ -1,5 +1,8 @@
 package dev.kowa.dialogui.bedrock;
 
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
+
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -160,10 +163,30 @@ public final class GeyserPackSync {
         return List.copyOf(out);
     }
 
+    private static Class<?> loadGeyserClass(String name) throws ClassNotFoundException {
+        try {
+            return Class.forName(name);
+        } catch (ClassNotFoundException first) {
+            try {
+                if (Bukkit.getServer() != null) {
+                    for (String pluginName : AUTO_GEYSER_PLUGIN_DIRS) {
+                        Plugin p = Bukkit.getPluginManager().getPlugin(pluginName);
+                        if (p != null) {
+                            try {
+                                return Class.forName(name, true, p.getClass().getClassLoader());
+                            } catch (ClassNotFoundException ignored) {}
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+            throw first;
+        }
+    }
+
     /** Returns {@code true} if {@code org.geysermc.geyser.api.GeyserApi} is present in the JVM. */
     public static boolean isGeyserApiPresent() {
         try {
-            Class.forName("org.geysermc.geyser.api.GeyserApi");
+            loadGeyserClass("org.geysermc.geyser.api.GeyserApi");
             return true;
         } catch (Throwable ignored) {
             return false;
@@ -183,8 +206,8 @@ public final class GeyserPackSync {
         if (hookRegistered) return true;
         if (!HOOK_ATTEMPTED.compareAndSet(false, true)) return hookRegistered;
         try {
-            Class<?> apiClass = Class.forName("org.geysermc.geyser.api.GeyserApi");
-            Class<?> eventClass = Class.forName("org.geysermc.geyser.api.event.lifecycle.GeyserDefineResourcePacksEvent");
+            Class<?> apiClass = loadGeyserClass("org.geysermc.geyser.api.GeyserApi");
+            Class<?> eventClass = loadGeyserClass("org.geysermc.geyser.api.event.lifecycle.GeyserDefineResourcePacksEvent");
             Method apiMethod = apiClass.getMethod("api");
             Object api = apiMethod.invoke(null);
             if (api == null) return false;
@@ -248,10 +271,10 @@ public final class GeyserPackSync {
     }
 
     private static Object createGeyserResourcePack(Path packPath) throws Exception {
-        Class<?> rpClass = Class.forName("org.geysermc.geyser.api.pack.ResourcePack");
+        Class<?> rpClass = loadGeyserClass("org.geysermc.geyser.api.pack.ResourcePack");
         // Try Geyser 2.4+ PackCodec.path(Path) -> ResourcePack.create(PackCodec)
         try {
-            Class<?> codecClass = Class.forName("org.geysermc.geyser.api.pack.PackCodec");
+            Class<?> codecClass = loadGeyserClass("org.geysermc.geyser.api.pack.PackCodec");
             Method pathMethod = codecClass.getMethod("path", Path.class);
             Object codec = pathMethod.invoke(null, packPath);
             Method createMethod = rpClass.getMethod("create", codecClass);

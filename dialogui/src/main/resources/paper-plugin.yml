@@ -31,3 +31,11 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
+    floodgate:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    Geyser-Spigot:
+      load: BEFORE
+      required: false
+      join-classpath: true

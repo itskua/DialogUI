@@ -7,7 +7,9 @@ import dev.kowa.dialogui.bedrock.BedrockMenuJsonGenerator;
 import dev.kowa.dialogui.canvas.PixelCanvas;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 
 import java.lang.reflect.Method;
 import java.util.*;
@@ -170,11 +172,31 @@ public final class BedrockFormBridge {
         return new TranslatedForm(FormKind.SIMPLE, cleanTitle, "", List.of(btn), List.of(), null, "close", false, "", "__image");
     }
 
+    private static Class<?> loadFloodgateClass(String name) throws ClassNotFoundException {
+        try {
+            return Class.forName(name);
+        } catch (ClassNotFoundException first) {
+            try {
+                if (Bukkit.getServer() != null) {
+                    for (String pluginName : new String[]{"floodgate", "Geyser-Spigot", "Geyser-Paper"}) {
+                        Plugin p = Bukkit.getPluginManager().getPlugin(pluginName);
+                        if (p != null) {
+                            try {
+                                return Class.forName(name, true, p.getClass().getClassLoader());
+                            } catch (ClassNotFoundException ignored) {}
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+            throw first;
+        }
+    }
+
     private static void ensureFloodgateReflection() {
         if (floodgateChecked) return;
         floodgateChecked = true;
         try {
-            Class<?> apiCls = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
+            Class<?> apiCls = loadFloodgateClass("org.geysermc.floodgate.api.FloodgateApi");
             Method getInst = apiCls.getMethod("getInstance");
             Method isFp = apiCls.getMethod("isFloodgatePlayer", UUID.class);
             Method send = null;
@@ -486,7 +508,7 @@ public final class BedrockFormBridge {
     }
 
     private static Object buildSimpleForm(TranslatedForm form, BiConsumer<String, Map<String, Object>> onResponse, Runnable onClosed) throws Exception {
-        Class<?> cls = Class.forName("org.geysermc.cumulus.form.SimpleForm");
+        Class<?> cls = loadFloodgateClass("org.geysermc.cumulus.form.SimpleForm");
         Object builder = cls.getMethod("builder").invoke(null);
         invokeString(builder, "title", form.wireTitle());
         if (!form.content().isEmpty()) invokeString(builder, "content", form.content());
@@ -516,8 +538,8 @@ public final class BedrockFormBridge {
     private static Object buildFormImage(String imageType, String imageData) {
         if (imageType == null || imageData == null || imageData.isBlank()) return null;
         try {
-            Class<?> fiCls = Class.forName("org.geysermc.cumulus.util.FormImage");
-            Class<?> typeCls = Class.forName("org.geysermc.cumulus.util.FormImage$Type");
+            Class<?> fiCls = loadFloodgateClass("org.geysermc.cumulus.util.FormImage");
+            Class<?> typeCls = loadFloodgateClass("org.geysermc.cumulus.util.FormImage$Type");
             Object enumVal = Enum.valueOf((Class<Enum>) typeCls, "url".equalsIgnoreCase(imageType) ? "URL" : "PATH");
             Method ofMethod = fiCls.getMethod("of", typeCls, String.class);
             return ofMethod.invoke(null, enumVal, imageData);
@@ -541,7 +563,7 @@ public final class BedrockFormBridge {
     }
 
     private static Object buildModalForm(TranslatedForm form, BiConsumer<String, Map<String, Object>> onResponse, Runnable onClosed) throws Exception {
-        Class<?> cls = Class.forName("org.geysermc.cumulus.form.ModalForm");
+        Class<?> cls = loadFloodgateClass("org.geysermc.cumulus.form.ModalForm");
         Object builder = cls.getMethod("builder").invoke(null);
         invokeString(builder, "title", form.title());
         if (!form.content().isEmpty()) invokeString(builder, "content", form.content());
@@ -562,7 +584,7 @@ public final class BedrockFormBridge {
     }
 
     private static Object buildCustomForm(TranslatedForm form, BiConsumer<String, Map<String, Object>> onResponse, Runnable onClosed) throws Exception {
-        Class<?> cls = Class.forName("org.geysermc.cumulus.form.CustomForm");
+        Class<?> cls = loadFloodgateClass("org.geysermc.cumulus.form.CustomForm");
         Object builder = cls.getMethod("builder").invoke(null);
         invokeString(builder, "title", form.wireTitle());
         boolean hasContentLabel = !form.content().isEmpty();
