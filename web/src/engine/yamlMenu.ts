@@ -1040,6 +1040,7 @@ export class YamlMenu {
   readonly enterDurationTicks: number;
   readonly themeId: string | null;
   readonly themeLocked: boolean;
+  readonly bedrockMode: string;
   readonly persistKeys: string[];
   readonly functions: Map<string, MenuFunctionDef>;
   readonly stateDefaults: StateMap;
@@ -1057,6 +1058,7 @@ export class YamlMenu {
     enterDurationTicks: number;
     themeId: string | null;
     themeLocked: boolean;
+    bedrockMode: string;
     persistKeys: string[];
     functions: Map<string, MenuFunctionDef>;
     stateDefaults: StateMap;
@@ -1073,6 +1075,7 @@ export class YamlMenu {
     this.enterDurationTicks = init.enterDurationTicks;
     this.themeId = init.themeId;
     this.themeLocked = init.themeLocked;
+    this.bedrockMode = init.bedrockMode;
     this.persistKeys = init.persistKeys;
     this.functions = init.functions;
     this.stateDefaults = init.stateDefaults;
@@ -1093,6 +1096,7 @@ export class YamlMenu {
     const rawTheme = str(cfg, 'theme', null);
     const themeId = rawTheme ? normalizeThemeId(rawTheme) || null : null;
     const themeLocked = bool(cfg, 'theme-locked', false);
+    const bedrockMode = (str(cfg, 'bedrock', 'auto') ?? 'auto').trim() || 'auto';
     const responsive = bool(cfg, 'responsive', false);
     const autoHeight = bool(cfg, 'auto-height', false);
 
@@ -1399,6 +1403,7 @@ export class YamlMenu {
       enterDurationTicks,
       themeId,
       themeLocked,
+      bedrockMode,
       persistKeys: Array.from(persistKeySet),
       functions,
       stateDefaults,

@@ -3,6 +3,7 @@ package dev.kowa.dialogui.platform;
 import dev.kowa.dialogui.api.dialog.DialogButtonSpec;
 import dev.kowa.dialogui.api.dialog.DialogInputSpec;
 import dev.kowa.dialogui.api.dialog.DialogTypeSpec;
+import dev.kowa.dialogui.bedrock.BedrockMenuJsonGenerator;
 import dev.kowa.dialogui.canvas.PixelCanvas;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -16,16 +17,32 @@ import java.util.function.Consumer;
 /**
  * Zero-dependency reflection bridge to Geyser/Floodgate + Cumulus Forms.
  * <p>
- * When a Bedrock player opens a DialogUI menu (unless {@code bedrock: none} or {@code bedrock: command:<cmd>}
- * is configured on the menu), translates the rendered {@link PixelCanvas} into a native Bedrock
- * {@code SimpleForm}, {@code ModalForm}, or {@code CustomForm}, routing button clicks and form
- * inputs straight back into {@code DialogEngine.handleClickAction}.
+ * Supports dual-mode delivery for Bedrock players:
+ * <ul>
+ *   <li><b>JSON UI Parity Mode</b>: when a compiled {@link BedrockMenuJsonGenerator.MenuBlueprint}
+ *       is present and the menu has no mixed native inputs, tags the wire title with the hidden
+ *       {@code §d§u§i§<menu_id>§r} marker and aligns {@code SimpleForm} button slots 1:1 with the
+ *       compiled {@code form_buttons} {@code collection_index} layout (including {@code FormImage}
+ *       pack paths and HTTPS URLs).</li>
+ *   <li><b>Styled CustomForm Mode</b>: menus with {@code inputs:} tag the wire title with
+ *       {@code §d§u§i§form§r} for themed Bedrock form backdrops.</li>
+ *   <li><b>Zero-Pack Fallback Mode</b>: translates any {@link PixelCanvas} into standard Cumulus
+ *       {@code SimpleForm}, {@code ModalForm}, or {@code CustomForm} with zero pack requirements.</li>
+ * </ul>
  */
 public final class BedrockFormBridge {
 
     public enum FormKind { SIMPLE, MODAL, CUSTOM }
 
-    public record FormButton(String label, String action) {}
+    public record FormButton(String label, String action, String imageType, String imageData) {
+        public FormButton(String label, String action) {
+            this(label, action, null, null);
+        }
+
+        public boolean hasImage() {
+            return imageType != null && !imageType.isBlank() && imageData != null && !imageData.isBlank();
+        }
+    }
 
     public record FormInput(
         String key,
@@ -49,19 +66,35 @@ public final class BedrockFormBridge {
         List<FormButton> buttons,
         List<FormInput> inputs,
         String submitAction,
-        String cancelAction
+        String cancelAction,
+        boolean jsonUiMode,
+        String routingMarker,
+        String menuId
     ) {
         public TranslatedForm {
             title = title == null ? "" : title;
             content = content == null ? "" : content;
             buttons = buttons == null ? List.of() : List.copyOf(buttons);
             inputs = inputs == null ? List.of() : List.copyOf(inputs);
+            routingMarker = routingMarker == null ? "" : routingMarker;
+            menuId = menuId == null ? "" : menuId;
+        }
+
+        public TranslatedForm(FormKind kind, String title, String content, List<FormButton> buttons,
+                              List<FormInput> inputs, String submitAction, String cancelAction) {
+            this(kind, title, content, buttons, inputs, submitAction, cancelAction, false, "", "");
+        }
+
+        /** Title sent over the wire to Cumulus, prefixed with the hidden JSON UI routing marker when active. */
+        public String wireTitle() {
+            return routingMarker.isEmpty() ? title : (routingMarker + title);
         }
     }
 
     /** Test seam allowing headless unit tests to simulate Floodgate/Bedrock players without the Floodgate JAR. */
     public interface TestBridge {
         boolean isBedrockPlayer(Player player);
+        default boolean isBedrockUuid(UUID uuid) { return false; }
         boolean sendForm(Player player, TranslatedForm form,
                          BiConsumer<String, Map<String, Object>> onResponse, Runnable onClosed);
     }
@@ -88,18 +121,53 @@ public final class BedrockFormBridge {
         if (player == null) return false;
         TestBridge tb = testBridge;
         if (tb != null) return tb.isBedrockPlayer(player);
+        try {
+            return isBedrockUuid(player.getUniqueId());
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Returns {@code true} if {@code uuid} belongs to a Floodgate/Geyser Bedrock connection (safe pre-join). */
+    public static boolean isBedrockUuid(UUID uuid) {
+        if (uuid == null) return false;
+        TestBridge tb = testBridge;
+        if (tb != null) return tb.isBedrockUuid(uuid);
         ensureFloodgateReflection();
         if (getInstanceMethod == null || isFloodgatePlayerMethod == null) return false;
         try {
-            UUID uid = player.getUniqueId();
-            if (uid == null) return false;
             Object api = getInstanceMethod.invoke(null);
             if (api == null) return false;
-            Object res = isFloodgatePlayerMethod.invoke(api, uid);
+            Object res = isFloodgatePlayerMethod.invoke(api, uuid);
             return Boolean.TRUE.equals(res);
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    /** Returns {@code true} if {@code url} is a non-blank HTTPS URL (required by Bedrock consoles/mobile). */
+    public static boolean isValidHttpsUrl(String url) {
+        if (url == null) return false;
+        String trimmed = url.trim();
+        return trimmed.length() > 8 && trimmed.regionMatches(true, 0, "https://", 0, 8);
+    }
+
+    /** Appends a cache-busting query token ({@code ?v=<hash>}) so Bedrock clients do not serve stale URL images. */
+    public static String appendCacheBuster(String url, String hashToken) {
+        if (!isValidHttpsUrl(url)) return null;
+        String cleanUrl = url.trim();
+        if (hashToken == null || hashToken.isBlank()) return cleanUrl;
+        String sep = cleanUrl.indexOf('?') >= 0 ? "&" : "?";
+        return cleanUrl + sep + "v=" + hashToken.trim();
+    }
+
+    /** Builds a Bedrock {@code SimpleForm} previewing a dynamic HTTPS image (used by {@code showImage}). */
+    public static TranslatedForm buildImageForm(String title, String httpsImageUrl) {
+        String cleanTitle = (title == null || title.isBlank()) ? "Image Preview" : title.trim();
+        FormButton btn = isValidHttpsUrl(httpsImageUrl)
+            ? new FormButton("Close", "close", "url", httpsImageUrl.trim())
+            : new FormButton("Close", "close");
+        return new TranslatedForm(FormKind.SIMPLE, cleanTitle, "", List.of(btn), List.of(), null, "close", false, "", "__image");
     }
 
     private static void ensureFloodgateReflection() {
@@ -132,10 +200,24 @@ public final class BedrockFormBridge {
         }
     }
 
-    /** Translates a rendered {@link PixelCanvas} into a structured Bedrock form model. */
+    /** Translates a rendered {@link PixelCanvas} into a structured Bedrock form model (zero-pack fallback mode). */
     public static TranslatedForm translateCanvas(String menuId, PixelCanvas canvas) {
+        return translateCanvas(menuId, canvas, null, null);
+    }
+
+    /**
+     * Translates a rendered {@link PixelCanvas} into a Bedrock form model, activating pixel-exact
+     * JSON UI routing when {@code blueprint} is eligible and attaching pack/HTTPS {@code FormImage}
+     * references when available.
+     */
+    public static TranslatedForm translateCanvas(
+        String menuId,
+        PixelCanvas canvas,
+        BedrockMenuJsonGenerator.MenuBlueprint blueprint,
+        String publicImageUrl
+    ) {
         if (canvas == null) {
-            return new TranslatedForm(FormKind.SIMPLE, prettify(menuId), "", List.of(new FormButton("Close", "close")), List.of(), null, "close");
+            return new TranslatedForm(FormKind.SIMPLE, prettify(menuId), "", List.of(new FormButton("Close", "close")), List.of(), null, "close", false, "", menuId == null ? "" : menuId);
         }
         String title = plainText(canvas.title());
         if (title.isBlank()) title = plainText(canvas.externalTitle());
@@ -144,6 +226,60 @@ public final class BedrockFormBridge {
         List<PixelCanvas.TextDraw> texts = new ArrayList<>(canvas.textDraws());
         texts.sort(Comparator.comparingInt(PixelCanvas.TextDraw::y).thenComparingInt(PixelCanvas.TextDraw::x));
         List<PixelCanvas.HitRegion> hits = canvas.hitRegions();
+
+        // 0. JSON UI Parity Mode: exact 1:1 slot alignment with compiled ui/dialogui/<menu>.json
+        if (blueprint != null && blueprint.jsonUiEligible()
+                && canvas.inputs().isEmpty()
+                && !(canvas.dialogType() instanceof DialogTypeSpec.Confirmation)) {
+            Set<Integer> consumedTextIndices = new HashSet<>();
+            List<FormButton> slotButtons = new ArrayList<>(blueprint.buttonSlots().size());
+            boolean hasHttpsImg = isValidHttpsUrl(publicImageUrl);
+
+            for (BedrockMenuJsonGenerator.ButtonSlot slot : blueprint.buttonSlots()) {
+                StringBuilder liveLabel = new StringBuilder();
+                for (int i = 0; i < texts.size(); i++) {
+                    PixelCanvas.TextDraw td = texts.get(i);
+                    if (td.x() >= slot.x() - 2 && td.x() < slot.x() + slot.w() + 2
+                            && td.y() >= slot.y() - 2 && td.y() < slot.y() + slot.h() + 2) {
+                        consumedTextIndices.add(i);
+                        String piece = td.text() == null ? "" : td.text().trim();
+                        if (!piece.isEmpty()) {
+                            if (!liveLabel.isEmpty()) liveLabel.append(' ');
+                            liveLabel.append(piece);
+                        }
+                    }
+                }
+                String label = liveLabel.toString().trim();
+                if (label.isEmpty()) label = slot.defaultLabel();
+
+                String action = resolveLiveSlotAction(slot, hits, canvas.submitButtons());
+                String imgType = null;
+                String imgData = null;
+                String iconSprite = findSlotIconSprite(canvas.spriteDraws(), slot.x(), slot.y(), slot.w(), slot.h());
+                if (iconSprite != null) {
+                    imgType = "path";
+                    imgData = "textures/dialogui/" + iconSprite + ".png";
+                } else if (hasHttpsImg && slot.index() == 0) {
+                    imgType = "url";
+                    imgData = publicImageUrl.trim();
+                }
+                slotButtons.add(new FormButton(label, action, imgType, imgData));
+            }
+
+            String contentStr = assembleContent(texts, consumedTextIndices, title);
+            return new TranslatedForm(
+                FormKind.SIMPLE,
+                title,
+                contentStr,
+                slotButtons,
+                List.of(),
+                null,
+                "close",
+                true,
+                blueprint.titleMarker(),
+                blueprint.menuId()
+            );
+        }
 
         Set<Integer> consumedTextIndices = new HashSet<>();
         List<FormButton> buttons = new ArrayList<>();
@@ -178,7 +314,13 @@ public final class BedrockFormBridge {
             if (label.isEmpty()) label = prettifyAction(hit.actionId());
             String dedupKey = label + "\0" + hit.actionId();
             if (seenButtons.add(dedupKey)) {
-                buttons.add(new FormButton(label, hit.actionId()));
+                String imgType = null;
+                String imgData = null;
+                if (isValidHttpsUrl(publicImageUrl) && buttons.isEmpty()) {
+                    imgType = "url";
+                    imgData = publicImageUrl.trim();
+                }
+                buttons.add(new FormButton(label, hit.actionId(), imgType, imgData));
             }
         }
 
@@ -194,26 +336,9 @@ public final class BedrockFormBridge {
         }
 
         // 3. Assemble non-button text draws into readable content lines
-        StringBuilder content = new StringBuilder();
-        int lastLineY = Integer.MIN_VALUE;
-        for (int i = 0; i < texts.size(); i++) {
-            if (consumedTextIndices.contains(i)) continue;
-            PixelCanvas.TextDraw td = texts.get(i);
-            String txt = td.text() == null ? "" : td.text().trim();
-            if (txt.isEmpty()) continue;
-            if (txt.equalsIgnoreCase(title) && content.isEmpty()) continue;
-            if (lastLineY == Integer.MIN_VALUE) {
-                content.append(txt);
-            } else if (Math.abs(td.y() - lastLineY) <= 4) {
-                content.append("  ").append(txt);
-            } else {
-                content.append('\n').append(txt);
-            }
-            lastLineY = td.y();
-        }
-        String contentStr = content.toString().trim();
+        String contentStr = assembleContent(texts, consumedTextIndices, title);
 
-        // 4. Native inputs -> CustomForm
+        // 4. Native inputs -> CustomForm (styled with CUSTOM_FORM_MARKER when Bedrock pack blueprint exists)
         List<DialogInputSpec> canvasInputs = canvas.inputs();
         if (!canvasInputs.isEmpty()) {
             List<FormInput> translatedInputs = new ArrayList<>(canvasInputs.size());
@@ -244,7 +369,9 @@ public final class BedrockFormBridge {
                 }
             }
             String submitAct = !buttons.isEmpty() ? buttons.get(0).action() : "close";
-            return new TranslatedForm(FormKind.CUSTOM, title, contentStr, buttons, translatedInputs, submitAct, "close");
+            String marker = blueprint != null ? BedrockMenuJsonGenerator.CUSTOM_FORM_MARKER : "";
+            return new TranslatedForm(FormKind.CUSTOM, title, contentStr, buttons, translatedInputs, submitAct, "close",
+                false, marker, menuId == null ? "" : menuId);
         }
 
         // 5. Confirmation dialog -> ModalForm
@@ -257,14 +384,80 @@ public final class BedrockFormBridge {
                 new FormButton(yesLabel, conf.yes().actionId()),
                 new FormButton(noLabel, conf.no().actionId())
             );
-            return new TranslatedForm(FormKind.MODAL, title, contentStr, modalButtons, List.of(), conf.yes().actionId(), conf.no().actionId());
+            return new TranslatedForm(FormKind.MODAL, title, contentStr, modalButtons, List.of(),
+                conf.yes().actionId(), conf.no().actionId(), false, "", menuId == null ? "" : menuId);
         }
 
-        // 6. Standard menu -> SimpleForm
+        // 6. Standard menu -> Zero-Pack Fallback SimpleForm
         if (buttons.isEmpty()) {
-            buttons.add(new FormButton("Close", "close"));
+            String imgType = isValidHttpsUrl(publicImageUrl) ? "url" : null;
+            String imgData = isValidHttpsUrl(publicImageUrl) ? publicImageUrl.trim() : null;
+            buttons.add(new FormButton("Close", "close", imgType, imgData));
         }
-        return new TranslatedForm(FormKind.SIMPLE, title, contentStr, buttons, List.of(), null, "close");
+        return new TranslatedForm(FormKind.SIMPLE, title, contentStr, buttons, List.of(), null, "close",
+            false, "", menuId == null ? "" : menuId);
+    }
+
+    private static String assembleContent(List<PixelCanvas.TextDraw> texts, Set<Integer> consumedTextIndices, String title) {
+        StringBuilder content = new StringBuilder();
+        int lastLineY = Integer.MIN_VALUE;
+        for (int i = 0; i < texts.size(); i++) {
+            if (consumedTextIndices.contains(i)) continue;
+            PixelCanvas.TextDraw td = texts.get(i);
+            String txt = td.text() == null ? "" : td.text().trim();
+            if (txt.isEmpty()) continue;
+            if (txt.equalsIgnoreCase(title) && content.isEmpty()) continue;
+            if (lastLineY == Integer.MIN_VALUE) {
+                content.append(txt);
+            } else if (Math.abs(td.y() - lastLineY) <= 4) {
+                content.append("  ").append(txt);
+            } else {
+                content.append('\n').append(txt);
+            }
+            lastLineY = td.y();
+        }
+        return content.toString().trim();
+    }
+
+    private static String resolveLiveSlotAction(BedrockMenuJsonGenerator.ButtonSlot slot,
+                                                List<PixelCanvas.HitRegion> hits,
+                                                List<DialogButtonSpec> submitButtons) {
+        int cx = slot.x() + slot.w() / 2;
+        int cy = slot.y() + slot.h() / 2;
+        for (PixelCanvas.HitRegion hit : hits) {
+            if (hit == null || hit.actionId() == null || hit.actionId().isBlank() || "noop".equalsIgnoreCase(hit.actionId())) continue;
+            if (hit.x() == slot.x() && hit.y() == slot.y() && Math.max(8, hit.w()) == slot.w() && Math.max(8, hit.h()) == slot.h()) {
+                return hit.actionId();
+            }
+        }
+        for (PixelCanvas.HitRegion hit : hits) {
+            if (hit == null || hit.actionId() == null || hit.actionId().isBlank() || "noop".equalsIgnoreCase(hit.actionId())) continue;
+            if (cx >= hit.x() && cx < hit.x() + hit.w() && cy >= hit.y() && cy < hit.y() + hit.h()) {
+                return hit.actionId();
+            }
+        }
+        for (DialogButtonSpec btn : submitButtons) {
+            if (btn == null || btn.actionId() == null || btn.actionId().isBlank()) continue;
+            if (btn.actionId().equals(slot.actionId())) return btn.actionId();
+        }
+        return slot.actionId();
+    }
+
+    private static String findSlotIconSprite(List<PixelCanvas.SpriteDraw> spriteDraws, int sx, int sy, int sw, int sh) {
+        if (spriteDraws == null || spriteDraws.isEmpty()) return null;
+        for (PixelCanvas.SpriteDraw d : spriteDraws) {
+            if (d == null || d.sprite() == null || d.sprite().id() == null) continue;
+            String id = d.sprite().id();
+            if (id.startsWith("hit_") || id.startsWith("wt_f_") || id.startsWith("wt_b_")
+                    || id.startsWith("wt_s_") || id.startsWith("wt_r_") || id.startsWith("wb_")
+                    || id.startsWith("px_") || id.startsWith("wt9_")) {
+                continue;
+            }
+            if (d.x() >= sx - 2 && d.x() < sx + sw + 2 && d.y() >= sy - 2 && d.y() < sy + sh + 2) {
+                return id;
+            }
+        }
+        return null;
     }
 
     /** Sends {@code form} to {@code player} via Floodgate/Cumulus reflection (or active {@link TestBridge}). */
@@ -295,9 +488,15 @@ public final class BedrockFormBridge {
     private static Object buildSimpleForm(TranslatedForm form, BiConsumer<String, Map<String, Object>> onResponse, Runnable onClosed) throws Exception {
         Class<?> cls = Class.forName("org.geysermc.cumulus.form.SimpleForm");
         Object builder = cls.getMethod("builder").invoke(null);
-        invokeString(builder, "title", form.title());
+        invokeString(builder, "title", form.wireTitle());
         if (!form.content().isEmpty()) invokeString(builder, "content", form.content());
         for (FormButton btn : form.buttons()) {
+            if (btn.hasImage()) {
+                Object formImage = buildFormImage(btn.imageType(), btn.imageData());
+                if (formImage != null && invokeButtonWithImage(builder, btn.label(), formImage)) {
+                    continue;
+                }
+            }
             invokeString(builder, "button", btn.label());
         }
         attachValidHandler(builder, resp -> {
@@ -311,6 +510,34 @@ public final class BedrockFormBridge {
         });
         attachClosedHandler(builder, onClosed);
         return builder.getClass().getMethod("build").invoke(builder);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object buildFormImage(String imageType, String imageData) {
+        if (imageType == null || imageData == null || imageData.isBlank()) return null;
+        try {
+            Class<?> fiCls = Class.forName("org.geysermc.cumulus.util.FormImage");
+            Class<?> typeCls = Class.forName("org.geysermc.cumulus.util.FormImage$Type");
+            Object enumVal = Enum.valueOf((Class<Enum>) typeCls, "url".equalsIgnoreCase(imageType) ? "URL" : "PATH");
+            Method ofMethod = fiCls.getMethod("of", typeCls, String.class);
+            return ofMethod.invoke(null, enumVal, imageData);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static boolean invokeButtonWithImage(Object builder, String label, Object formImage) {
+        try {
+            for (Method m : builder.getClass().getMethods()) {
+                if ("button".equals(m.getName()) && m.getParameterCount() == 2
+                        && m.getParameterTypes()[0] == String.class
+                        && m.getParameterTypes()[1].isInstance(formImage)) {
+                    m.invoke(builder, label, formImage);
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     private static Object buildModalForm(TranslatedForm form, BiConsumer<String, Map<String, Object>> onResponse, Runnable onClosed) throws Exception {
@@ -337,7 +564,7 @@ public final class BedrockFormBridge {
     private static Object buildCustomForm(TranslatedForm form, BiConsumer<String, Map<String, Object>> onResponse, Runnable onClosed) throws Exception {
         Class<?> cls = Class.forName("org.geysermc.cumulus.form.CustomForm");
         Object builder = cls.getMethod("builder").invoke(null);
-        invokeString(builder, "title", form.title());
+        invokeString(builder, "title", form.wireTitle());
         boolean hasContentLabel = !form.content().isEmpty();
         if (hasContentLabel) invokeString(builder, "label", form.content());
         for (FormInput in : form.inputs()) {

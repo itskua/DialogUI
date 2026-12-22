@@ -12,12 +12,16 @@ import {
   Download,
   Loader2,
   CheckCircle2,
+  Gamepad2,
+  Copy,
+  Check,
 } from 'lucide-react';
 import type { ActionLogEntry, LiveMockContext, StateMap } from '../engine/types';
+import type { BedrockCompiledPreview } from '../engine/bedrockJsonUi';
 import { DEFAULT_MOCK_LANG, normalizeLocale } from '../engine/dataSources';
 import type { MojangVersionEntry, VanillaAssetPack, VanillaLoadProgress } from '../data/vanillaAssets';
 
-export type InspectorTab = 'state' | 'placeholders' | 'assets' | 'console';
+export type InspectorTab = 'state' | 'placeholders' | 'assets' | 'bedrock' | 'console';
 
 interface InspectorDrawerProps {
   open: boolean;
@@ -48,6 +52,7 @@ interface InspectorDrawerProps {
   onClearCustomAssets: () => void;
   logs: ActionLogEntry[];
   onClearLogs: () => void;
+  bedrockPreview?: BedrockCompiledPreview | null;
 }
 
 export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
@@ -79,12 +84,15 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onClearCustomAssets,
   logs,
   onClearLogs,
+  bedrockPreview = null,
 }) => {
   const [newKey, setNewKey] = useState('');
   const [newVal, setNewVal] = useState('');
   const [newLangKey, setNewLangKey] = useState('');
   const [newLangVal, setNewLangVal] = useState('');
   const [dragOver, setDragOver] = useState(false);
+  const [bedrockFile, setBedrockFile] = useState<'menu' | 'server_form' | 'animations'>('menu');
+  const [copiedBedrock, setCopiedBedrock] = useState(false);
 
   const activeLocale = normalizeLocale(mockContext.locale ?? 'en_us');
   const activeLangBundles = mockContext.lang ?? DEFAULT_MOCK_LANG;
@@ -158,6 +166,17 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                 {customSpriteIds.length + customThemeIds.length + customPartialIds.length}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            className={`insp-tab ${activeTab === 'bedrock' && open ? 'active' : ''}`}
+            onClick={() => {
+              onTabChange('bedrock');
+              if (!open) onToggleOpen();
+            }}
+          >
+            <Gamepad2 size={12} /> Bedrock JSON
+            {bedrockPreview && <span className="tab-count">{bedrockPreview.modeLabel}</span>}
           </button>
           <button
             type="button"
@@ -566,6 +585,70 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {activeTab === 'bedrock' && (
+            <div className="insp-panel bedrock-insp-panel">
+              {!bedrockPreview ? (
+                <div className="insp-empty">Fix YAML compilation errors to inspect live Bedrock JSON UI output.</div>
+              ) : (
+                <>
+                  <div className="insp-panel-actions bedrock-insp-toolbar">
+                    <div className="segmented-ctrl" role="group" aria-label="Bedrock JSON file">
+                      <button
+                        type="button"
+                        className={`seg-btn seg-compact ${bedrockFile === 'menu' ? 'active' : ''}`}
+                        onClick={() => setBedrockFile('menu')}
+                      >
+                        ui/dialogui/{bedrockPreview.safeId}.json
+                      </button>
+                      <button
+                        type="button"
+                        className={`seg-btn seg-compact ${bedrockFile === 'server_form' ? 'active' : ''}`}
+                        onClick={() => setBedrockFile('server_form')}
+                      >
+                        ui/server_form.json
+                      </button>
+                      <button
+                        type="button"
+                        className={`seg-btn seg-compact ${bedrockFile === 'animations' ? 'active' : ''}`}
+                        onClick={() => setBedrockFile('animations')}
+                      >
+                        _animations.json
+                      </button>
+                    </div>
+                    <span className={`bedrock-mode-chip mode-${bedrockPreview.mode}`}>
+                      {bedrockPreview.modeLabel} · {bedrockPreview.buttonSlots.length} slot(s)
+                    </span>
+                    <button
+                      type="button"
+                      className="tool-btn"
+                      onClick={() => {
+                        const text =
+                          bedrockFile === 'menu'
+                            ? bedrockPreview.menuJson
+                            : bedrockFile === 'server_form'
+                              ? bedrockPreview.serverFormJson
+                              : bedrockPreview.animationsJson;
+                        navigator.clipboard?.writeText(text);
+                        setCopiedBedrock(true);
+                        window.setTimeout(() => setCopiedBedrock(false), 1600);
+                      }}
+                    >
+                      {copiedBedrock ? <Check size={12} /> : <Copy size={12} />}
+                      {copiedBedrock ? 'Copied' : 'Copy JSON'}
+                    </button>
+                  </div>
+                  <pre className="bedrock-json-pre">
+                    {bedrockFile === 'menu'
+                      ? bedrockPreview.menuJson
+                      : bedrockFile === 'server_form'
+                        ? bedrockPreview.serverFormJson
+                        : bedrockPreview.animationsJson}
+                  </pre>
+                </>
+              )}
             </div>
           )}
 

@@ -84,3 +84,17 @@ dev:
 lang:
   # Default fallback locale loaded from plugins/DialogUI/lang/<locale>.yml (e.g. en_us.yml, es_es.yml)
   default-locale: en_us
+
+bedrock:
+  # When true, compiles DialogUI-bedrock.mcpack alongside the Java resource pack so Bedrock players
+  # connecting via Geyser render pixel-exact JSON UI layouts instead of generic vertical lists.
+  enable-json-ui-pack: true
+  # Optional auto-export directory for Geyser (e.g. "../Geyser-Spigot/packs" or "auto" to auto-detect
+  # plugins/Geyser-Spigot/packs and plugins/Geyser-Paper/packs). Leave blank to export only into
+  # plugins/DialogUI/pack/DialogUI-bedrock.mcpack.
+  geyser-packs-dir: auto
+  # Optional public HTTPS base URL for dynamic FormImage.Type.URL frames (map_view / showImage).
+  # Consoles, iOS, and Android require public HTTPS; leave blank to use local pack textures only.
+  public-image-base-url: ""
+  # Automatically show join-gate menus post-join (PlayerJoinEvent) for Bedrock players.
+  post-join-gate: true

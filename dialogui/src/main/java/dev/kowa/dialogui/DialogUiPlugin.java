@@ -1,15 +1,19 @@
 package dev.kowa.dialogui;
 
+import dev.kowa.dialogui.api.DialogClickEvent;
+import dev.kowa.dialogui.api.DialogCloseEvent;
 import dev.kowa.dialogui.api.DialogEngine;
 import dev.kowa.dialogui.api.DialogPackStatusEvent;
 import dev.kowa.dialogui.api.DialogViewport;
 import dev.kowa.dialogui.api.ThemePalette;
+import dev.kowa.dialogui.bedrock.GeyserPackSync;
 import dev.kowa.dialogui.canvas.PixelCanvas;
 import dev.kowa.dialogui.dev.LiveDevBridge;
 import dev.kowa.dialogui.dev.MenuFileWatcher;
 import dev.kowa.dialogui.menu.DeluxeMenusImporter;
 import dev.kowa.dialogui.menu.MenuValidator;
 import dev.kowa.dialogui.menu.YamlMenu;
+import dev.kowa.dialogui.platform.BedrockFormBridge;
 import dev.kowa.dialogui.platform.JoinGateManager;
 import io.papermc.paper.connection.PlayerConfigurationConnection;
 import io.papermc.paper.connection.PlayerGameConnection;
@@ -212,7 +216,66 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
                 && !engine.packHost().sendsOnJoinExternally()) {
             engine.sendPack(e.getPlayer());
         }
+        boolean postJoinGate = getConfig().getBoolean("bedrock.post-join-gate", true);
+        if (tryScheduleBedrockPostJoinGate(e.getPlayer(), engineForCommands(), joinGate, postJoinGate,
+                task -> Bukkit.getScheduler().runTaskLater(this, task, 2L))) {
+            return;
+        }
         fireJoinTriggers(e.getPlayer());
+    }
+
+    /**
+     * Pure testable helper that schedules the post-join Bedrock join-gate menu 2 ticks after spawn
+     * for Floodgate players who have not yet passed the gate.
+     */
+    public static boolean tryScheduleBedrockPostJoinGate(
+        Player player,
+        DialogEngine eng,
+        JoinGateManager gate,
+        boolean enabled,
+        java.util.function.Consumer<Runnable> scheduler
+    ) {
+        if (!enabled || player == null || eng == null || gate == null || scheduler == null) return false;
+        if (!BedrockFormBridge.isBedrockPlayer(player)) return false;
+        UUID uid = player.getUniqueId();
+        if (!gate.shouldShowPostJoin(uid)) return false;
+        String menuId = gate.config().menuId();
+        if (menuId == null || menuId.isBlank() || !eng.menuIds().contains(menuId)) return false;
+        scheduler.accept(() -> {
+            if (!player.isOnline()) return;
+            if (!gate.shouldShowPostJoin(uid)) return;
+            gate.beginPostJoinGate(uid);
+            try {
+                eng.open(player, menuId);
+            } catch (Throwable ignored) {
+                gate.endPostJoinGate(uid);
+            }
+        });
+        return true;
+    }
+
+    @EventHandler
+    public void onDialogClick(DialogClickEvent e) {
+        JoinGateManager gate = joinGate;
+        if (gate == null || e.getPlayer() == null) return;
+        UUID uid = e.getPlayer().getUniqueId();
+        if (!gate.isInPostJoinGate(uid)) return;
+        JoinGateManager.Decision decision = gate.handlePostJoinAction(e.getPlayer(), e.getAction());
+        if (decision == JoinGateManager.Decision.ACCEPTED) {
+            DialogEngine eng = engineForCommands();
+            if (eng != null) eng.close(e.getPlayer());
+        } else if (decision == JoinGateManager.Decision.DENIED) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onDialogClose(DialogCloseEvent e) {
+        JoinGateManager gate = joinGate;
+        if (gate == null || e.getPlayer() == null) return;
+        if (gate.isInPostJoinGate(e.getPlayer().getUniqueId())) {
+            gate.handlePostJoinClosedWithoutDecision(e.getPlayer());
+        }
     }
 
     @EventHandler
@@ -349,7 +412,10 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
         return null;
     }
 
-    @EventHandler public void onQuit(PlayerQuitEvent e) { engine.handlePlayerQuit(e.getPlayer()); }
+    @EventHandler public void onQuit(PlayerQuitEvent e) {
+        if (joinGate != null) joinGate.endPostJoinGate(e.getPlayer().getUniqueId());
+        engine.handlePlayerQuit(e.getPlayer());
+    }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
@@ -478,6 +544,27 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
                     eng.menuIds().size(), (System.nanoTime() - t0) / 1e6, info.hostSummary(), shortSha(info.sha1Hex())), NamedTextColor.GREEN));
             }
             case "pack" -> {
+                if (args.length >= 2 && "bedrock".equalsIgnoreCase(args[1].trim())) {
+                    if (!admin(sender)) return true;
+                    GeyserPackSync.SyncResult sync = eng.forceSyncBedrockPack();
+                    if (!sync.enabled()) {
+                        sender.sendMessage(Component.text("[DialogUI Bedrock] ", TextColor.color(0x4CC9F0), TextDecoration.BOLD)
+                            .append(Component.text(sync.statusMessage(), NamedTextColor.YELLOW)));
+                        return true;
+                    }
+                    String syncedDesc = sync.syncedPaths().isEmpty()
+                        ? "none (copy plugins/DialogUI/pack/DialogUI-bedrock.mcpack or set bedrock.geyser-packs-dir)"
+                        : String.join(", ", sync.syncedPaths().stream().map(java.nio.file.Path::toString).toList());
+                    sender.sendMessage(Component.text("[DialogUI Bedrock] ", TextColor.color(0x4CC9F0), TextDecoration.BOLD)
+                        .append(Component.text(String.format(Locale.ROOT,
+                            "Pack ready: %d/%d JSON UI menu(s), %d files (%.1f KB), SHA-1 %s...",
+                            sync.jsonUiMenus(), sync.totalBlueprints(), sync.fileCount(),
+                            sync.zipBytes() / 1024.0, shortSha(sync.sha1Hex())), NamedTextColor.GREEN)));
+                    sender.sendMessage(Component.text("  Staged: " + (sync.stagedPath() != null ? sync.stagedPath() : "none")
+                        + " | Geyser Sync: " + syncedDesc
+                        + " | EventBus: " + (sync.geyserEventHooked() ? "hooked" : "file-export"), NamedTextColor.GRAY));
+                    return true;
+                }
                 DialogEngine.PackInfo info = eng.packInfo();
                 if (sender instanceof Player p) { eng.sendPack(p); p.sendMessage(Component.text("[DialogUI] Sent pack via " + info.hostSummary() + " (" + shortSha(info.sha1Hex()) + "...)", TextColor.color(0x4CC9F0))); }
                 else sender.sendMessage("Host: " + info.hostSummary() + " | SHA-1: " + info.sha1Hex() + " | Files: " + info.fileCount());
@@ -647,6 +734,9 @@ public final class DialogUiPlugin extends JavaPlugin implements Listener {
     public List<String> onTabComplete(CommandSender s, Command c, String a, String[] args) {
         if (args.length == 1) return (s.hasPermission("dialogui.admin") ? List.of("open", "view", "theme", "debug", "validate", "dev", "data", "import", "list", "reload", "pack", "perf") : List.of("open", "view", "theme", "list", "pack"))
             .stream().filter(x -> x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if (args.length == 2 && "pack".equalsIgnoreCase(args[0]) && s.hasPermission("dialogui.admin")) {
+            return filterByPrefix(List.of("bedrock"), args[1]);
+        }
         if (args.length == 2 && "data".equalsIgnoreCase(args[0]) && s.hasPermission("dialogui.admin")) {
             return filterByPrefix(List.of("export"), args[1]);
         }

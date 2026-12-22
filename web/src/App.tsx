@@ -21,6 +21,7 @@ import { parsePartialFile, type TemplateMap } from './engine/partials';
 import { SpriteAtlas } from './engine/sprites';
 import { BUILT_IN_THEMES, parseCustomThemeYaml } from './engine/themes';
 import { YamlMenu } from './engine/yamlMenu';
+import { compileBedrockJsonUi } from './engine/bedrockJsonUi';
 import {
   BUNDLED_ASSETS,
   decodeDataUrlToPixelBuffer,
@@ -167,6 +168,7 @@ export const App: React.FC = () => {
   const [scale, setScale] = useState<number>(2);
   const [fitMode, setFitMode] = useState<boolean>(true);
   const [wireframe, setWireframe] = useState<boolean>(false);
+  const [bedrockMode, setBedrockMode] = useState<boolean>(false);
   const [backdrop, setBackdrop] = useState<BackdropMode>('minecraft');
   const [playing, setPlaying] = useState<boolean>(true);
   const [tick, setTick] = useState<number>(0);
@@ -1023,6 +1025,17 @@ export const App: React.FC = () => {
     [builderMode, yamlText, viewport]
   );
 
+  const bedrockPreview = useMemo(
+    () =>
+      compiledFrame
+        ? compileBedrockJsonUi(compiledFrame, {
+            bedrockMode: activeMenu?.bedrockMode,
+            refreshTicks: activeMenu?.refreshTicks,
+          })
+        : null,
+    [compiledFrame, activeMenu]
+  );
+
   const handleSelectBuilderElement = useCallback((node: EditableElementNode | null) => {
     setSelectedElementId(node ? node.id : null);
     setHighlightRange(node ? { from: node.fromOffset, to: node.toOffset } : null);
@@ -1151,6 +1164,17 @@ export const App: React.FC = () => {
         }}
         wireframe={wireframe}
         onWireframeToggle={() => setWireframe((w) => !w)}
+        bedrockMode={bedrockMode}
+        onBedrockModeToggle={() => {
+          setBedrockMode((prev) => {
+            const next = !prev;
+            if (next) {
+              setInspectorTab('bedrock');
+              setInspectorOpen(true);
+            }
+            return next;
+          });
+        }}
         backdrop={backdrop}
         onBackdropChange={setBackdrop}
         playing={playing}
@@ -1272,6 +1296,12 @@ export const App: React.FC = () => {
               selectedElementId={selectedElementId}
               onSelectElement={handleSelectBuilderElement}
               onMoveResizeElement={handleMoveResizeElement}
+              bedrockMode={bedrockMode}
+              bedrockPreview={bedrockPreview}
+              onOpenBedrockJson={() => {
+                setInspectorTab('bedrock');
+                setInspectorOpen(true);
+              }}
             />
           )}
 
@@ -1328,6 +1358,7 @@ export const App: React.FC = () => {
             }}
             logs={logs}
             onClearLogs={() => setLogs([])}
+            bedrockPreview={bedrockPreview}
           />
         </div>
       </main>

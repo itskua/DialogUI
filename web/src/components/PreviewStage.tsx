@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Loader2, Lock, PauseCircle, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Gamepad2, Loader2, Lock, PauseCircle, RotateCcw } from 'lucide-react';
 import type { CompiledFrame, HitRegion } from '../engine/types';
+import type { BedrockCompiledPreview } from '../engine/bedrockJsonUi';
 import { paintFrameToCanvas, type RendererAssets } from '../engine/renderer2d';
 import { frameHasShaderEffects } from '../engine/shaderEffects';
 import { snapCoord, type EditableElementNode } from '../engine/visualBuilder';
@@ -42,6 +43,9 @@ interface PreviewStageProps {
     node: EditableElementNode,
     patch: { x?: number; y?: number; width?: number; height?: number }
   ) => void;
+  bedrockMode?: boolean;
+  bedrockPreview?: BedrockCompiledPreview | null;
+  onOpenBedrockJson?: () => void;
 }
 
 const RARITY_HEX: Record<string, string> = {
@@ -82,6 +86,9 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   selectedElementId,
   onSelectElement,
   onMoveResizeElement,
+  bedrockMode = false,
+  bedrockPreview = null,
+  onOpenBedrockJson,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const [hoveredHit, setHoveredHit] = useState<HitRegion | null>(null);
@@ -280,6 +287,17 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
               x:{cursorPx.x} y:{cursorPx.y}
             </span>
           )}
+          {bedrockMode && bedrockPreview && (
+            <button
+              type="button"
+              className={`hud-pill hud-btn hud-bedrock mode-${bedrockPreview.mode}`}
+              onClick={onOpenBedrockJson}
+              title="Inspect generated Bedrock JSON UI (ui/dialogui/*.json & ui/server_form.json)"
+            >
+              <Gamepad2 size={11} /> Bedrock · {bedrockPreview.modeLabel}
+              {bedrockPreview.jsonUiEligible ? ` (${bedrockPreview.buttonSlots.length} slots)` : ''}
+            </button>
+          )}
         </div>
         <div className="stage-hud-right" />
       </div>
@@ -362,6 +380,38 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
                   onMouseLeave={handleMouseLeave}
                   onClick={handleClick}
                 />
+
+                {bedrockMode && bedrockPreview && !builderMode && (
+                  <div className="bedrock-overlay" aria-label="Bedrock Touch and Controller Focus Overlay">
+                    <div className="bedrock-safe-zone" title="Bedrock touch & controller safe-zone frame" />
+                    {bedrockPreview.jsonUiEligible && (
+                      <span
+                        className="bedrock-close-preview"
+                        title="Auto-injected Bedrock touch/controller Close button (button.menu_exit)"
+                      >
+                        ×
+                      </span>
+                    )}
+                    {bedrockPreview.jsonUiEligible &&
+                      bedrockPreview.buttonSlots.map((slot) => {
+                        const isSmall = slot.w < 24 || slot.h < 16;
+                        return (
+                          <div
+                            key={`br-slot-${slot.index}`}
+                            className={`bedrock-slot-ring ${isSmall ? 'is-small-target' : ''}`}
+                            style={{
+                              left: `${(slot.x / frame.width) * 100}%`,
+                              top: `${(slot.y / frame.height) * 100}%`,
+                              width: `${(slot.w / frame.width) * 100}%`,
+                              height: `${(slot.h / frame.height) * 100}%`,
+                            }}
+                          >
+                            <span className="bedrock-slot-idx">#{slot.index}</span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
 
                 {builderMode && frame && (
                   <div className="builder-overlay" aria-label="Visual Canvas Builder Overlay">
@@ -452,6 +502,17 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
               onOpenDialog={onOpenDialog}
               resolveExternalTitle={resolveExternalTitle}
             />
+
+            {bedrockMode && bedrockPreview && bedrockPreview.warnings.length > 0 && (
+              <div className="bedrock-warnings-bar" role="status">
+                {bedrockPreview.warnings.map((w, idx) => (
+                  <div key={idx} className="bedrock-warning-item">
+                    <AlertTriangle size={12} />
+                    <span>{w}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ) : null}
       </div>

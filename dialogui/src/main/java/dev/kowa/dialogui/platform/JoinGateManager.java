@@ -6,6 +6,7 @@ import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent;
 import net.kyori.adventure.text.Component;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -91,6 +92,7 @@ public final class JoinGateManager {
     private volatile Config config = Config.DISABLED;
     private final Set<UUID> acceptedUuids = ConcurrentHashMap.newKeySet();
     private final Map<UUID, PendingGate> pending = new ConcurrentHashMap<>();
+    private final Set<UUID> activePostJoinGates = ConcurrentHashMap.newKeySet();
 
     public JoinGateManager(Path dataFolder, Logger logger) {
         this.acceptedFile = dataFolder == null ? null : dataFolder.resolve("join-gate-accepted.txt");
@@ -124,6 +126,58 @@ public final class JoinGateManager {
         if (uuid != null) acceptedUuids.remove(uuid);
     }
 
+    /** Returns {@code true} when {@code uuid} should be shown the post-join Bedrock gate fallback. */
+    public boolean shouldShowPostJoin(UUID uuid) {
+        Config cfg = this.config;
+        if (!cfg.enabled() || uuid == null) return false;
+        return !(cfg.oncePerPlayer() && hasAccepted(uuid));
+    }
+
+    public void beginPostJoinGate(UUID uuid) {
+        if (uuid != null) activePostJoinGates.add(uuid);
+    }
+
+    public void endPostJoinGate(UUID uuid) {
+        if (uuid != null) activePostJoinGates.remove(uuid);
+    }
+
+    public boolean isInPostJoinGate(UUID uuid) {
+        return uuid != null && activePostJoinGates.contains(uuid);
+    }
+
+    /**
+     * Evaluates a click action from a Bedrock post-join gate menu.
+     * Marks acceptance on {@link Decision#ACCEPTED}, kicks on {@link Decision#DENIED}, or returns {@code null}
+     * for non-terminal state interactions inside the gate menu.
+     */
+    public Decision handlePostJoinAction(Player player, String action) {
+        if (player == null) return null;
+        UUID uid = player.getUniqueId();
+        if (uid == null || !activePostJoinGates.contains(uid)) return null;
+        Decision decision = classifyAction(action);
+        if (decision == Decision.ACCEPTED) {
+            activePostJoinGates.remove(uid);
+            if (config.oncePerPlayer()) markAccepted(uid);
+            return Decision.ACCEPTED;
+        }
+        if (decision == Decision.DENIED) {
+            activePostJoinGates.remove(uid);
+            try { player.kick(Component.text(config.kickMessage())); } catch (Throwable ignored) {}
+            return Decision.DENIED;
+        }
+        return null;
+    }
+
+    /** Kicks a Bedrock player who dismissed the mandatory post-join gate without accepting. */
+    public boolean handlePostJoinClosedWithoutDecision(Player player) {
+        if (player == null) return false;
+        UUID uid = player.getUniqueId();
+        if (uid == null || !activePostJoinGates.remove(uid)) return false;
+        if (config.oncePerPlayer() && hasAccepted(uid)) return false;
+        try { player.kick(Component.text(config.kickMessage())); } catch (Throwable ignored) {}
+        return true;
+    }
+
     /** Classifies a click action string as ACCEPTED, DENIED, or null (non-terminal / interactive state update). */
     public Decision classifyAction(String action) {
         if (action == null || action.isBlank()) return null;
@@ -154,6 +208,8 @@ public final class JoinGateManager {
         UUID uuid = conn.getProfile().getId();
         String name = conn.getProfile().getName() != null ? conn.getProfile().getName() : "Player";
         if (uuid == null) return;
+        // Bedrock players cannot render Java configuration-phase dialogs; handled post-join via PlayerJoinEvent.
+        if (BedrockFormBridge.isBedrockUuid(uuid)) return;
         if (cfg.oncePerPlayer() && hasAccepted(uuid)) return;
 
         PendingGate gate = new PendingGate(uuid, name);

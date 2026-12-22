@@ -19,6 +19,7 @@ import {
   GitBranch,
   FolderOpen,
   Save,
+  Gamepad2,
 } from 'lucide-react';
 import type { BridgeStatus } from './LiveBridgePopover';
 import type { ThemePalette, ViewportId } from '../engine/types';
@@ -42,6 +43,8 @@ interface ToolbarProps {
   onScaleChange: (s: number, fit: boolean) => void;
   wireframe: boolean;
   onWireframeToggle: () => void;
+  bedrockMode: boolean;
+  onBedrockModeToggle: () => void;
   backdrop: BackdropMode;
   onBackdropChange: (b: BackdropMode) => void;
   playing: boolean;
@@ -94,6 +97,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onScaleChange,
   wireframe,
   onWireframeToggle,
+  bedrockMode,
+  onBedrockModeToggle,
   backdrop,
   onBackdropChange,
   playing,
@@ -306,6 +311,15 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           title="Toggle /dialogui debug hitbox wireframe"
         >
           <Grid size={13} /> Wireframe
+        </button>
+
+        <button
+          type="button"
+          className={`tool-btn ${bedrockMode ? 'active-bedrock' : ''}`}
+          onClick={onBedrockModeToggle}
+          title="Toggle Bedrock (Geyser JSON UI) parity preview, touch/controller focus rings & JSON inspector"
+        >
+          <Gamepad2 size={13} /> Bedrock
         </button>
 
         <button

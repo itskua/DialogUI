@@ -22,6 +22,12 @@ import {
 } from './visualBuilder';
 import { rasterizeFrame } from './renderer2d';
 import {
+  compileBedrockJsonUi,
+  CUSTOM_FORM_MARKER,
+  TITLE_MARKER_PREFIX,
+  titleMarkerFor,
+} from './bedrockJsonUi';
+import {
   extractVanillaFilesFromZip,
   isWantedVanillaEntry,
   parseZipCentralDirectory,
@@ -1171,5 +1177,131 @@ elements: []
     expect(graph.edges.some((e) => e.from === 'hub' && e.to === 'shop' && e.kind === 'open_menu' && !e.broken)).toBe(true);
     expect(graph.edges.some((e) => e.from === 'hub' && e.to === 'missing_screen' && e.kind === 'push_menu' && e.broken)).toBe(true);
     expect(graph.edges.some((e) => e.from === 'shop' && e.to === 'hub' && e.kind === 'dialog_list' && !e.broken)).toBe(true);
+  });
+});
+
+describe('Phase B3 Studio Bedrock JSON UI compiler parity', () => {
+  it('compiles pixel-exact JSON UI, collection_index slots, shader anims, and non-invasive server_form router', () => {
+    const menu = YamlMenu.parse(
+      `
+id: bedrock_shop
+title: "Bedrock Shop"
+width: 348
+height: 180
+refresh-ticks: 20
+elements:
+  - type: text
+    x: 12
+    y: 12
+    text: "Daily Offers"
+    effect: shimmer
+  - type: button
+    x: 16
+    y: 44
+    width: 120
+    height: 22
+    label: "Buy Sword"
+    action: "chat:bought"
+  - type: button
+    x: 150
+    y: 44
+    width: 18
+    height: 14
+    label: "X"
+    action: "close"
+`,
+      'bedrock_shop'
+    );
+    const frame = menu.render(new SpriteAtlas(), {}, { viewport: 'compact' });
+    const compiled = compileBedrockJsonUi(frame, {
+      bedrockMode: menu.bedrockMode,
+      refreshTicks: menu.refreshTicks,
+    });
+
+    expect(compiled.mode).toBe('json_ui');
+    expect(compiled.jsonUiEligible).toBe(true);
+    expect(compiled.namespace).toBe('dialogui_bedrock_shop');
+    expect(compiled.titleMarker).toBe(titleMarkerFor('bedrock_shop'));
+    expect(compiled.buttonSlots.length).toBe(2);
+    expect(compiled.buttonSlots[0].index).toBe(0);
+    expect(compiled.buttonSlots[0].defaultLabel).toBe('Buy Sword');
+    expect(compiled.buttonSlots[1].index).toBe(1);
+
+    const menuDoc = JSON.parse(compiled.menuJson);
+    expect(menuDoc.namespace).toBe('dialogui_bedrock_shop');
+    expect(compiled.menuJson).toContain('"collection_name": "form_buttons"');
+    expect(compiled.menuJson).toContain('"focus_enabled": true');
+    expect(compiled.menuJson).toContain('@dialogui_anims.fx_shimmer');
+
+    const serverDoc = JSON.parse(compiled.serverFormJson);
+    expect(serverDoc.namespace).toBe('server_form');
+    expect(compiled.serverFormJson).toContain(TITLE_MARKER_PREFIX);
+    expect(compiled.serverFormJson).toContain(compiled.titleMarker);
+    expect(compiled.serverFormJson).toContain(CUSTOM_FORM_MARKER);
+
+    const animsDoc = JSON.parse(compiled.animationsJson);
+    expect(animsDoc.namespace).toBe('dialogui_anims');
+    expect(animsDoc.fx_pulse).toBeDefined();
+    expect(animsDoc.fx_rainbow).toBeDefined();
+
+    expect(compiled.warnings.some((w) => w.includes('refresh-ticks: 20'))).toBe(true);
+    expect(compiled.warnings.some((w) => w.includes('24×16px'))).toBe(true);
+  });
+
+  it('detects CustomForm, ModalForm, Fallback, and Disabled Bedrock parity modes with warnings', () => {
+    const customMenu = YamlMenu.parse(
+      `
+id: form_menu
+width: 300
+height: 120
+inputs:
+  - type: text
+    key: note
+    label: "Note"
+submit:
+  - label: "Save"
+    action: "close"
+`,
+      'form_menu'
+    );
+    const customOut = compileBedrockJsonUi(customMenu.render(new SpriteAtlas(), {}, { viewport: 'compact' }), {
+      bedrockMode: customMenu.bedrockMode,
+    });
+    expect(customOut.mode).toBe('custom_form');
+    expect(customOut.jsonUiEligible).toBe(false);
+    expect(customOut.warnings.some((w) => w.includes('Themed CustomForm'))).toBe(true);
+
+    const confirmMenu = YamlMenu.parse(
+      `
+id: confirm_menu
+dialog-type: confirmation
+width: 280
+height: 100
+yes: { label: "Yes", action: "close" }
+no: { label: "No", action: "close" }
+`,
+      'confirm_menu'
+    );
+    const confirmOut = compileBedrockJsonUi(confirmMenu.render(new SpriteAtlas(), {}, { viewport: 'compact' }), {
+      bedrockMode: confirmMenu.bedrockMode,
+    });
+    expect(confirmOut.mode).toBe('modal_form');
+
+    const fallbackMenu = YamlMenu.parse(
+      `
+id: fb_menu
+bedrock: fallback
+width: 280
+height: 100
+elements:
+  - { type: button, x: 10, y: 10, width: 80, height: 20, label: "Go", action: "close" }
+`,
+      'fb_menu'
+    );
+    const fbOut = compileBedrockJsonUi(fallbackMenu.render(new SpriteAtlas(), {}, { viewport: 'compact' }), {
+      bedrockMode: fallbackMenu.bedrockMode,
+    });
+    expect(fbOut.mode).toBe('fallback');
+    expect(fbOut.jsonUiEligible).toBe(false);
   });
 });

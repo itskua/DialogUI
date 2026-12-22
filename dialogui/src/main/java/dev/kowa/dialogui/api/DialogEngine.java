@@ -4,6 +4,9 @@ import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import dev.kowa.dialogui.api.dialog.DialogInputSpec;
 import dev.kowa.dialogui.api.dialog.DialogTypeSpec;
+import dev.kowa.dialogui.bedrock.BedrockMenuJsonGenerator;
+import dev.kowa.dialogui.bedrock.BedrockPackCompiler;
+import dev.kowa.dialogui.bedrock.GeyserPackSync;
 import dev.kowa.dialogui.canvas.PixelCanvas;
 import dev.kowa.dialogui.map.WorldMapRenderer;
 import dev.kowa.dialogui.menu.ActionRules;
@@ -281,7 +284,7 @@ public final class DialogEngine {
     private final Plugin plugin;
     private final DialogPlatform platform;
     private final LongSupplier clickClock;
-    private final Path menusDir, assetsDir, packDir, themesDir, partialsDir, fontsDir, langDir;
+    private final Path dataDir, menusDir, assetsDir, packDir, themesDir, partialsDir, fontsDir, langDir;
     private final StateScopeManager stateScopes;
     private final StorageVaultManager storageVaults;
     private final WorldMapRenderer mapRenderer = new WorldMapRenderer();
@@ -332,6 +335,9 @@ public final class DialogEngine {
 
     private volatile ResourcePackBuilder.BuiltPack builtPack;
     private volatile Path stagedZipPath;
+    private volatile BedrockPackCompiler.BuiltBedrockPack builtBedrockPack;
+    private volatile Path stagedBedrockPackPath;
+    private volatile GeyserPackSync.SyncResult bedrockPackSync;
     private volatile PackHost packHost;
     private volatile BukkitTask liveRefreshTask;
     private volatile int maxCacheEntries = 1024;
@@ -354,6 +360,7 @@ public final class DialogEngine {
         Path data;
         try { data = plugin.getDataFolder().toPath(); }
         catch (Throwable ignored) { data = Path.of("plugins", "DialogUI"); }
+        this.dataDir = data;
         menusDir = data.resolve("menus"); assetsDir = data.resolve("assets"); packDir = data.resolve("pack");
         themesDir = data.resolve("themes"); partialsDir = data.resolve("partials"); fontsDir = data.resolve("fonts");
         langDir = data.resolve("lang");
@@ -367,6 +374,59 @@ public final class DialogEngine {
     public LangRegistry lang() { return langRegistry; }
     public StorageVaultManager storageVaults() { return storageVaults; }
     public WorldMapRenderer mapRenderer() { return mapRenderer; }
+    public BedrockPackCompiler.BuiltBedrockPack bedrockPack() { return builtBedrockPack; }
+    public Path bedrockPackPath() { return stagedBedrockPackPath; }
+    public GeyserPackSync.SyncResult bedrockPackSyncResult() { return bedrockPackSync; }
+    public boolean isBedrockJsonUiPackEnabled() {
+        FileConfiguration cfg = config();
+        return cfg == null || cfg.getBoolean("bedrock.enable-json-ui-pack", true);
+    }
+
+    public String bedrockGeyserPacksDir() {
+        FileConfiguration cfg = config();
+        String raw = cfg != null ? cfg.getString("bedrock.geyser-packs-dir", "auto") : "auto";
+        return raw == null ? "" : raw.trim();
+    }
+
+    public String bedrockPublicImageBaseUrl() {
+        FileConfiguration cfg = config();
+        String raw = cfg != null ? cfg.getString("bedrock.public-image-base-url", "") : "";
+        return raw == null ? "" : raw.trim();
+    }
+
+    /** Recompiles and re-exports {@code DialogUI-bedrock.mcpack} on demand (used by {@code /dialogui pack bedrock}). */
+    public synchronized GeyserPackSync.SyncResult forceSyncBedrockPack() {
+        if (builtPack == null) ensurePackStaged();
+        if (!isBedrockJsonUiPackEnabled()) {
+            builtBedrockPack = null;
+            stagedBedrockPackPath = null;
+            bedrockPackSync = GeyserPackSync.disabledResult();
+            return bedrockPackSync;
+        }
+        try {
+            builtBedrockPack = BedrockPackCompiler.build(builtPack.atlas(), yamlMenus.values(), themeRegistry);
+            bedrockPackSync = GeyserPackSync.sync(builtBedrockPack, dataDir, packDir, bedrockGeyserPacksDir(), logger());
+            stagedBedrockPackPath = bedrockPackSync.stagedPath();
+            return bedrockPackSync;
+        } catch (Exception ex) {
+            logger().warning("[DialogUI Bedrock] Failed syncing companion Bedrock .mcpack: " + ex.getMessage());
+            bedrockPackSync = new GeyserPackSync.SyncResult(
+                true, "", 0, 0, 0, 0, stagedBedrockPackPath, List.of(), GeyserPackSync.isGeyserEventHooked(),
+                "Sync failed: " + ex.getMessage()
+            );
+            return bedrockPackSync;
+        }
+    }
+
+    private BedrockMenuJsonGenerator.MenuBlueprint bedrockBlueprintFor(String menuId, String bedrockMode) {
+        if (!isBedrockJsonUiPackEnabled()) return null;
+        if (bedrockMode != null) {
+            String m = bedrockMode.trim();
+            if ("fallback".equalsIgnoreCase(m) || "none".equalsIgnoreCase(m)) return null;
+        }
+        BedrockPackCompiler.BuiltBedrockPack pack = builtBedrockPack;
+        return pack != null ? pack.blueprint(menuId) : null;
+    }
 
     /** Registers or updates a live waypoint displayed on {@code type: map_view} widgets. */
     public void addWaypoint(MapWaypoint waypoint) {
@@ -404,11 +464,28 @@ public final class DialogEngine {
         DialogViewport vp = viewport(player);
         PixelCanvas canvas = WorldMapRenderer.renderImageCanvas(atlas(), image, title, vp.safeWidth(), 220, 4);
         Runnable show = () -> {
-            Dialog dialog = compileCanvas(canvas, false, List.of());
             UUID uid = player.getUniqueId();
             Map<String, Object> st = new LinkedHashMap<>();
             st.put("viewport", vp.id());
             sessions.put(uid, new ActiveSession("__image", st, Set.of("close"), player, List.of()));
+            if (BedrockFormBridge.isBedrockPlayer(player)) {
+                String httpsUrl = null;
+                String baseUrl = bedrockPublicImageBaseUrl();
+                if (BedrockFormBridge.isValidHttpsUrl(baseUrl) && packHost instanceof HttpPackHost httpHost) {
+                    byte[] pngBytes = PackIO.encodePng(image);
+                    String fileName = httpHost.registerBedrockImage(pngBytes);
+                    httpsUrl = HttpPackHost.buildBedrockImageUrl(baseUrl, fileName);
+                }
+                BedrockFormBridge.TranslatedForm form = httpsUrl != null
+                    ? BedrockFormBridge.buildImageForm(title, httpsUrl)
+                    : BedrockFormBridge.translateCanvas("__image", canvas);
+                if (BedrockFormBridge.sendForm(player, form,
+                        (action, inputs) -> dispatchMainIfAsync(() -> handleClickAction(player, action, inputs)),
+                        () -> dispatchMainIfAsync(() -> cleanupSession(player)))) {
+                    return;
+                }
+            }
+            Dialog dialog = compileCanvas(canvas, false, List.of());
             platform.showDialog(player, dialog);
         };
         dispatchMainIfAsync(show);
@@ -2595,7 +2672,8 @@ public final class DialogEngine {
         sessions.put(uid, new ActiveSession(id, state, allowed, player, inputSpecs, safePinned));
         boolean sentBedrock = false;
         if (bedrockPlayer && !"none".equalsIgnoreCase(bedrockMode) && renderedCanvas != null) {
-            BedrockFormBridge.TranslatedForm form = BedrockFormBridge.translateCanvas(id, renderedCanvas);
+            BedrockMenuJsonGenerator.MenuBlueprint bp = bedrockBlueprintFor(id, bedrockMode);
+            BedrockFormBridge.TranslatedForm form = BedrockFormBridge.translateCanvas(id, renderedCanvas, bp, null);
             sentBedrock = BedrockFormBridge.sendForm(player, form,
                 (action, inputs) -> dispatchMainIfAsync(() -> handleClickAction(player, action, inputs)),
                 () -> dispatchMainIfAsync(() -> cleanupSession(player)));
@@ -2637,6 +2715,8 @@ public final class DialogEngine {
             LiveRefreshTracker tracker = entry.getValue();
             ActiveSession session = sessions.get(uid);
             if (session == null) { liveSessions.remove(uid, tracker); continue; }
+            // Anti-flicker guard: never periodically resend Bedrock forms on refresh-ticks
+            if (BedrockFormBridge.isBedrockPlayer(session.player())) { liveSessions.remove(uid, tracker); continue; }
             if (tracker.isFinished()) { liveSessions.remove(uid, tracker); continue; }
             if (!tracker.isDue(now)) continue;
             if (!refreshingLive.add(uid)) continue;
@@ -3116,6 +3196,26 @@ public final class DialogEngine {
         pinnedCache.clear(); dialogCache.clear(); liveDialogCache.clear(); packGeneration.incrementAndGet();
         try { stagedZipPath = ResourcePackBuilder.writeToDirectory(builtPack, packDir); } catch (IOException ex) { log.severe("Failed writing pack zip: " + ex.getMessage()); }
 
+        if (cfg.getBoolean("bedrock.enable-json-ui-pack", true)) {
+            try {
+                builtBedrockPack = BedrockPackCompiler.build(builtPack.atlas(), loaded.values(), themeRegistry);
+                bedrockPackSync = GeyserPackSync.sync(builtBedrockPack, dataDir, packDir, bedrockGeyserPacksDir(), log);
+                stagedBedrockPackPath = bedrockPackSync.stagedPath();
+                if (!bedrockPackSync.syncedPaths().isEmpty()) {
+                    log.info("[DialogUI Bedrock] Exported " + BedrockPackCompiler.PACK_FILENAME
+                        + " (" + bedrockPackSync.jsonUiMenus() + " JSON UI menu(s), SHA-1 "
+                        + bedrockPackSync.sha1Hex().substring(0, Math.min(10, bedrockPackSync.sha1Hex().length()))
+                        + ") to " + bedrockPackSync.syncedPaths());
+                }
+            } catch (Exception ex) {
+                log.warning("[DialogUI Bedrock] Failed compiling companion Bedrock .mcpack: " + ex.getMessage());
+            }
+        } else {
+            builtBedrockPack = null;
+            stagedBedrockPackPath = null;
+            bedrockPackSync = GeyserPackSync.disabledResult();
+        }
+
         String mode = cfg.getString("pack.hosting", "auto");
         String resolvedId = resolveConfiguredPackHostId(mode);
         if (packHost == null || !packHost.id().equals(resolvedId)) {
@@ -3358,8 +3458,12 @@ public final class DialogEngine {
         session.state().put(ThemePalette.STATE_KEY, activeTheme);
         LiveRefreshTracker tracker = liveSessions.get(uid);
         if (tracker != null) {
-            // Preserve the current animation frame tick on state-triggered refreshes.
-            return renderLiveSession(uid, session, tracker, tracker.frameTick());
+            if (BedrockFormBridge.isBedrockPlayer(p)) {
+                liveSessions.remove(uid, tracker);
+            } else {
+                // Preserve the current animation frame tick on state-triggered refreshes.
+                return renderLiveSession(uid, session, tracker, tracker.frameTick());
+            }
         }
         String id = session.menuId();
         YamlMenu yaml = yamlMenus.get(id);
@@ -3421,7 +3525,8 @@ public final class DialogEngine {
         }
         sessions.put(uid, new ActiveSession(id, session.state(), allowed, p, inputSpecs, session.pinnedKeys(), session.openedAtMs()));
         if (bedrockPlayer && !"none".equalsIgnoreCase(bedrockMode) && renderedCanvas != null) {
-            BedrockFormBridge.TranslatedForm form = BedrockFormBridge.translateCanvas(id, renderedCanvas);
+            BedrockMenuJsonGenerator.MenuBlueprint bp = bedrockBlueprintFor(id, bedrockMode);
+            BedrockFormBridge.TranslatedForm form = BedrockFormBridge.translateCanvas(id, renderedCanvas, bp, null);
             if (BedrockFormBridge.sendForm(p, form,
                 (action, inputs) -> dispatchMainIfAsync(() -> handleClickAction(p, action, inputs)),
                 () -> dispatchMainIfAsync(() -> cleanupSession(p)))) {
